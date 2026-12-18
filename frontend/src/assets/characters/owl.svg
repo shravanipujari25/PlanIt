@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Owl Ears -->
+  <path d="M30 40 L24 22 L44 30 Z" fill="#818CF8" stroke="#171717" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M90 40 L96 22 L76 30 Z" fill="#818CF8" stroke="#171717" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Round Body -->
+  <ellipse cx="60" cy="64" rx="34" ry="36" fill="#A5B4FC" stroke="#171717" stroke-width="3.5"/>
+  <!-- Belly -->
+  <ellipse cx="60" cy="76" rx="22" ry="20" fill="#EEF2FF" stroke="#171717" stroke-width="2.5"/>
+  <!-- Eye Patches -->
+  <circle cx="46" cy="52" r="13" fill="#FFFFFF" stroke="#171717" stroke-width="3"/>
+  <circle cx="74" cy="52" r="13" fill="#FFFFFF" stroke="#171717" stroke-width="3"/>
+  <!-- Pupils -->
+  <circle cx="46" cy="52" r="4.5" fill="#171717"/>
+  <circle cx="74" cy="52" r="4.5" fill="#171717"/>
+  <circle cx="47.5" cy="50.5" r="1.5" fill="#FFFFFF"/>
+  <circle cx="75.5" cy="50.5" r="1.5" fill="#FFFFFF"/>
+  <!-- Round Glasses -->
+  <circle cx="46" cy="52" r="14" stroke="#171717" stroke-width="2.8"/>
+  <circle cx="74" cy="52" r="14" stroke="#171717" stroke-width="2.8"/>
+  <line x1="59" y1="52" x2="61" y2="52" stroke="#171717" stroke-width="2.8"/>
+  <!-- Beak -->
+  <path d="M55 59 L65 59 L60 66 Z" fill="#FDE047" stroke="#171717" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Small Open Book -->
+  <path d="M36 88 L60 94 L60 110 L36 104 Z" fill="#FFFFFF" stroke="#171717" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M84 88 L60 94 L60 110 L84 104 Z" fill="#FDE047" stroke="#171717" stroke-width="3" stroke-linejoin="round"/>
+  <line x1="42" y1="95" x2="54" y2="98" stroke="#171717" stroke-width="2" stroke-linecap="round"/>
+  <line x1="66" y1="98" x2="78" y2="95" stroke="#171717" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Koala Fluffy Ears -->
+  <circle cx="28" cy="46" r="15" fill="#94A3B8" stroke="#171717" stroke-width="3.5"/>
+  <circle cx="92" cy="46" r="15" fill="#94A3B8" stroke="#171717" stroke-width="3.5"/>
+  <circle cx="28" cy="46" r="8" fill="#E2E8F0"/>
+  <circle cx="92" cy="46" r="8" fill="#E2E8F0"/>
+  <!-- Head -->
+  <ellipse cx="60" cy="58" rx="31" ry="29" fill="#CBD5E1" stroke="#171717" stroke-width="3.5"/>
+  <!-- Big Oval Nose & Eyes -->
+  <circle cx="46" cy="52" r="3.6" fill="#171717"/>
+  <circle cx="74" cy="52" r="3.6" fill="#171717"/>
+  <ellipse cx="60" cy="61" rx="6.5" ry="9" fill="#334155" stroke="#171717" stroke-width="2.5"/>
+  <path d="M54 74 Q60 79 66 74" stroke="#171717" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Holding Little Golden Star -->
+  <path d="M60 79 L64 89 L75 90 L67 97 L69 108 L60 102 L51 108 L53 97 L45 90 L56 89 Z" fill="#FDE047" stroke="#171717" stroke-width="2.8" stroke-linejoin="round"/>
+</svg>

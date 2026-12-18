@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Lion Mane -->
+  <circle cx="60" cy="58" r="38" fill="#F59E0B" stroke="#171717" stroke-width="3.5"/>
+  <!-- Ears -->
+  <circle cx="34" cy="30" r="8" fill="#FDE047" stroke="#171717" stroke-width="3"/>
+  <circle cx="86" cy="30" r="8" fill="#FDE047" stroke="#171717" stroke-width="3"/>
+  <!-- Face -->
+  <circle cx="60" cy="60" r="25" fill="#FEF08A" stroke="#171717" stroke-width="3.2"/>
+  <!-- Confident Eyebrows & Eyes -->
+  <path d="M44 49 L52 51" stroke="#171717" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M76 49 L68 51" stroke="#171717" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="49" cy="56" r="3.5" fill="#171717"/>
+  <circle cx="71" cy="56" r="3.5" fill="#171717"/>
+  <!-- Nose & Smile -->
+  <path d="M55 63 H65 L60 68 Z" fill="#171717"/>
+  <path d="M53 73 Q60 78 67 73" stroke="#171717" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Golden Medal -->
+  <path d="M48 86 L56 98 L64 98 L72 86" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="60" cy="102" r="10" fill="#FDE047" stroke="#171717" stroke-width="3"/>
+  <path d="M60 96 L62 100 L66 100.5 L63 103 L64 107 L60 105 L56 107 L57 103 L54 100.5 L58 100 Z" fill="#F59E0B"/>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Panda Ears -->
+  <circle cx="32" cy="34" r="13" fill="#171717"/>
+  <circle cx="88" cy="34" r="13" fill="#171717"/>
+  <!-- Head -->
+  <ellipse cx="60" cy="64" rx="35" ry="32" fill="#FFFFFF" stroke="#171717" stroke-width="3.5"/>
+  <!-- Headphones Band -->
+  <path d="M23 62 C23 32 97 32 97 62" stroke="#2563EB" stroke-width="6" stroke-linecap="round"/>
+  <rect x="17" y="54" width="12" height="22" rx="6" fill="#2563EB" stroke="#171717" stroke-width="2.8"/>
+  <rect x="91" y="54" width="12" height="22" rx="6" fill="#2563EB" stroke="#171717" stroke-width="2.8"/>
+  <!-- Eye Patches -->
+  <ellipse cx="46" cy="60" rx="10" ry="8" transform="rotate(-14 46 60)" fill="#171717"/>
+  <ellipse cx="74" cy="60" rx="10" ry="8" transform="rotate(14 74 60)" fill="#171717"/>
+  <!-- Relaxed Happy Eyes -->
+  <path d="M41 60 Q46 56 51 60" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M69 60 Q74 56 79 60" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Nose & Smile -->
+  <ellipse cx="60" cy="70" rx="4.5" ry="3" fill="#171717"/>
+  <path d="M54 77 Q60 82 66 77" stroke="#171717" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Rosy Cheeks -->
+  <circle cx="38" cy="72" r="4" fill="#FDA4AF" opacity="0.7"/>
+  <circle cx="82" cy="72" r="4" fill="#FDA4AF" opacity="0.7"/>
+</svg>

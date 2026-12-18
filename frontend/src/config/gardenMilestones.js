@@ -1,0 +1,118 @@
+export const GARDEN_MILESTONES = [
+  {
+    id: 'ms-seed',
+    threshold: 1,
+    title: 'First Seed Planted',
+    rewardName: 'Tiny Seed',
+    description: 'Every great garden begins with a single courageous step.',
+    plantType: 'seed',
+    badgeColor: '#FDE047',
+  },
+  {
+    id: 'ms-sprout',
+    threshold: 5,
+    title: 'Little Green Sprout',
+    rewardName: 'Fresh Sprout',
+    description: 'Your consistency is peeking above the soil!',
+    plantType: 'sprout',
+    badgeColor: '#86EFAC',
+  },
+  {
+    id: 'ms-flower',
+    threshold: 10,
+    title: 'First Blooming Flower',
+    rewardName: 'Daisy Bloom',
+    description: 'Ten tasks done — your very first flower has opened its petals.',
+    plantType: 'flower',
+    badgeColor: '#FDA4AF',
+  },
+  {
+    id: 'ms-sunflower',
+    threshold: 25,
+    title: 'Beautiful Sunflower Patch',
+    rewardName: 'Sunflower Patch',
+    description: 'Bright, tall, and turning toward every new goal.',
+    plantType: 'sunflower',
+    badgeColor: '#FACC15',
+  },
+  {
+    id: 'ms-tree',
+    threshold: 50,
+    title: 'Small Tree',
+    rewardName: 'Young Sapling Tree',
+    description: 'Your habits are growing deep, steady roots.',
+    plantType: 'tree',
+    badgeColor: '#4ADE80',
+  },
+  {
+    id: 'ms-butterflies',
+    threshold: 75,
+    title: 'Fluttering Butterflies',
+    rewardName: 'Garden Butterflies',
+    description: 'Your blooming garden has attracted cheerful visitors!',
+    plantType: 'butterflies',
+    badgeColor: '#60A5FA',
+  },
+  {
+    id: 'ms-cherry',
+    threshold: 100,
+    title: 'Cherry Blossom Tree',
+    rewardName: 'Cherry Blossom Tree',
+    description: 'One hundred wins celebrated in soft pink petals.',
+    plantType: 'cherry',
+    badgeColor: '#F9A8D4',
+  },
+  {
+    id: 'ms-pond',
+    threshold: 150,
+    title: 'Miniature Pond',
+    rewardName: 'Tranquil Pond',
+    description: 'A peaceful reflecting pool for calm focus and clarity.',
+    plantType: 'pond',
+    badgeColor: '#38BDF8',
+  },
+  {
+    id: 'ms-meadow',
+    threshold: 250,
+    title: 'Magical Flower Garden',
+    rewardName: 'Wildflower Meadow',
+    description: 'A vibrant tapestry of wildflowers blooming across the hills.',
+    plantType: 'meadow',
+    badgeColor: '#C084FC',
+  },
+  {
+    id: 'ms-cottage',
+    threshold: 500,
+    title: 'Cozy Garden Cottage',
+    rewardName: 'Garden Cottage',
+    description: 'A warm little sanctuary built brick by brick from your wins.',
+    plantType: 'cottage',
+    badgeColor: '#FDBA74',
+  },
+  {
+    id: 'ms-forest',
+    threshold: 750,
+    title: 'Enchanted Forest',
+    rewardName: 'Enchanted Grove',
+    description: 'Ancient, serene trees sheltering an extraordinary journey.',
+    plantType: 'forest',
+    badgeColor: '#34D399',
+  },
+  {
+    id: 'ms-paradise',
+    threshold: 1000,
+    title: 'Legendary Botanical Paradise',
+    rewardName: 'Botanical Paradise',
+    description: 'One thousand completed tasks — a thriving world of your own making.',
+    plantType: 'paradise',
+    badgeColor: '#2563EB',
+  },
+]
+
+export function getUnlockedMilestones(lifetimeCompleted) {
+  return GARDEN_MILESTONES.filter((m) => lifetimeCompleted >= m.threshold)
+}
+
+export function getNextMilestone(lifetimeCompleted) {
+  return GARDEN_MILESTONES.find((m) => lifetimeCompleted < m.threshold) || null
+}

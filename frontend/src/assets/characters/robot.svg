@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Antenna -->
+  <line x1="60" y1="30" x2="60" y2="16" stroke="#171717" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="60" cy="14" r="6" fill="#FDE047" stroke="#171717" stroke-width="3"/>
+  <!-- Side Ears -->
+  <rect x="18" y="50" width="10" height="20" rx="4" fill="#67E8F9" stroke="#171717" stroke-width="3"/>
+  <rect x="92" y="50" width="10" height="20" rx="4" fill="#67E8F9" stroke="#171717" stroke-width="3"/>
+  <!-- Rounded Robot Head -->
+  <rect x="26" y="30" width="68" height="54" rx="20" fill="#A5F3FC" stroke="#171717" stroke-width="3.5"/>
+  <!-- Visor Screen -->
+  <rect x="35" y="42" width="50" height="26" rx="10" fill="#0F172A" stroke="#171717" stroke-width="2.5"/>
+  <!-- Expressive Digital Eyes -->
+  <circle cx="48" cy="55" r="4.5" fill="#22D3EE"/>
+  <circle cx="72" cy="55" r="4.5" fill="#22D3EE"/>
+  <path d="M52 75 H68" stroke="#171717" stroke-width="3" stroke-linecap="round"/>
+  <!-- Rounded Robotic Body -->
+  <rect x="38" y="84" width="44" height="26" rx="12" fill="#E0F2FE" stroke="#171717" stroke-width="3.5"/>
+  <circle cx="60" cy="97" r="6" fill="#2563EB" stroke="#171717" stroke-width="2.2"/>
+</svg>

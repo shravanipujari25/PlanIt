@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <!-- Top Feather Tuft -->
+  <path d="M54 24 C50 14 62 12 64 22 C68 15 74 18 70 25" fill="#FDE047" stroke="#171717" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bright Yellow Head -->
+  <ellipse cx="60" cy="58" rx="32" ry="30" fill="#FDE047" stroke="#171717" stroke-width="3.5"/>
+  <!-- Cheerful Eyes -->
+  <circle cx="46" cy="52" r="3.8" fill="#171717"/>
+  <circle cx="74" cy="52" r="3.8" fill="#171717"/>
+  <circle cx="47.2" cy="50.5" r="1.3" fill="#FFFFFF"/>
+  <circle cx="75.2" cy="50.5" r="1.3" fill="#FFFFFF"/>
+  <!-- Orange Bill with Cheerful Smile -->
+  <ellipse cx="60" cy="64" rx="13" ry="7" fill="#FB923C" stroke="#171717" stroke-width="2.8"/>
+  <path d="M52 64 Q60 70 68 64" stroke="#171717" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Little Sunflower -->
+  <line x1="82" y1="88" x2="82" y2="112" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="82" cy="84" r="11" fill="#FACC15" stroke="#171717" stroke-width="2.6"/>
+  <circle cx="82" cy="84" r="5" fill="#78350F" stroke="#171717" stroke-width="2"/>
+</svg>
