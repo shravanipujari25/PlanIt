@@ -1,14 +1,19 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'motion/react'
 import AuthLayout from '../layouts/AuthLayout'
 import Logo from '../components/Logo'
 import AuthDecorations from '../components/auth/AuthDecorations'
 import LoginMascot from '../components/auth/LoginMascot'
 import LoginForm from '../components/auth/LoginForm'
-import { login as loginRequest } from '../services/authService'
+import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 
 export default function LoginPage() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { login } = useAuth()
+  const { showToast } = useToast()
   const [mascotState, setMascotState] = useState('wave')
   const [validFields, setValidFields] = useState(0)
 
@@ -20,7 +25,13 @@ export default function LoginPage() {
   }, [])
 
   const handleLoginSubmit = async (credentials) => {
-    return loginRequest(credentials)
+    const res = await login(credentials)
+    if (res?.ok) {
+      showToast({ title: 'Welcome back to PlanIt!', type: 'success' })
+      const from = location.state?.from?.pathname || '/dashboard'
+      setTimeout(() => navigate(from, { replace: true }), 350)
+    }
+    return res
   }
 
   const illustrationPanel = (

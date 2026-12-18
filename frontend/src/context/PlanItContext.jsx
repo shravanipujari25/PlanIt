@@ -6,7 +6,15 @@ import {
   useMemo,
   useCallback,
 } from 'react'
-import { MOCK_USER } from '../services/profileService'
+import { useAuth } from './AuthContext'
+
+const DEFAULT_USER = {
+  id: '',
+  fullName: '',
+  email: '',
+  avatarId: 'owl',
+  memberSince: null,
+}
 import {
   INITIAL_TASKS,
   INITIAL_WORKSPACES,
@@ -47,7 +55,7 @@ function loadDashboardPrefs() {
 }
 
 const initialState = {
-  user: MOCK_USER,
+  user: DEFAULT_USER,
   tasks: INITIAL_TASKS,
   workspaces: INITIAL_WORKSPACES,
   goals: INITIAL_GOALS,
@@ -374,7 +382,14 @@ export function getTaskProgress(task) {
 }
 
 export function PlanItProvider({ children }) {
+  const { currentUser } = useAuth()
   const [state, dispatch] = useReducer(planItReducer, initialState)
+
+  useEffect(() => {
+    if (currentUser) {
+      dispatch({ type: 'UPDATE_USER', payload: currentUser })
+    }
+  }, [currentUser])
 
   useEffect(() => {
     try {

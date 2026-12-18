@@ -17,8 +17,10 @@ export default function ResetPasswordForm({ token = '', onSubmit }) {
     const nextErrors = {}
     if (!newPassword) {
       nextErrors.newPassword = 'New password is required.'
-    } else if (newPassword.length < 8) {
-      nextErrors.newPassword = 'Password must be at least 8 characters.'
+    } else if (newPassword.length < 15) {
+      nextErrors.newPassword = 'Passphrase must be at least 15 characters.'
+    } else if (new TextEncoder().encode(newPassword).length > 72) {
+      nextErrors.newPassword = 'Passphrase must not exceed 72 bytes.'
     }
 
     if (!confirmPassword) {
@@ -38,11 +40,15 @@ export default function ResetPasswordForm({ token = '', onSubmit }) {
 
     setIsLoading(true)
     try {
-      const res = await onSubmit?.({ token, newPassword })
+      const res = await onSubmit?.({
+        token,
+        password: newPassword,
+        confirmPassword,
+      })
       if (!res?.ok) {
         setServerNote(
           res?.message ||
-            'Demo mode: connect your backend reset password endpoint to save.'
+            'Unable to reset password. Please check your link and try again.'
         )
       }
     } finally {

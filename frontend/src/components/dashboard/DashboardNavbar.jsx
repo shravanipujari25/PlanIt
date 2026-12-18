@@ -11,6 +11,7 @@ import {
   LogOut,
 } from 'lucide-react'
 import { usePlanIt } from '../../context/PlanItContext'
+import { useAuth } from '../../context/AuthContext'
 import Avatar from '../ui/Avatar'
 
 export default function DashboardNavbar({
@@ -19,6 +20,7 @@ export default function DashboardNavbar({
 }) {
   const navigate = useNavigate()
   const { user, stats } = usePlanIt()
+  const { logout } = useAuth()
   const [profileOpen, setProfileOpen] = useState(false)
   const profileRef = useRef(null)
 
@@ -79,7 +81,6 @@ export default function DashboardNavbar({
             >
               <Avatar
                 avatarId={user.avatarId}
-                customAvatarUrl={user.customAvatarUrl}
                 alt={user.fullName}
                 className="h-7 w-7 border border-[#171717]"
                 rounded="rounded-xl"
@@ -121,9 +122,10 @@ export default function DashboardNavbar({
                   <div className="my-1 border-t border-[#E5E7EB]" />
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       setProfileOpen(false)
-                      navigate('/signin')
+                      await logout()
+                      navigate('/signin', { replace: true })
                     }}
                     className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
                   >

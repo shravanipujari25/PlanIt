@@ -7,15 +7,16 @@ import AuthDecorations from '../components/auth/AuthDecorations'
 import ForgotPasswordIllustration from '../components/auth/ForgotPasswordIllustration'
 import ForgotPasswordForm from '../components/auth/ForgotPasswordForm'
 import EmailConfirmation from '../components/auth/EmailConfirmation'
-import { requestPasswordReset } from '../services/authService'
+import { useAuth } from '../context/AuthContext'
 
 export default function ForgotPasswordPage() {
+  const { forgotPassword } = useAuth()
   const [submittedEmail, setSubmittedEmail] = useState('')
   const [isSubmitted, setIsSubmitted] = useState(false)
 
   const handleRequestReset = async (email) => {
     setSubmittedEmail(email)
-    const response = await requestPasswordReset(email)
+    const response = await forgotPassword(email)
     if (response?.ok) {
       setIsSubmitted(true)
     }

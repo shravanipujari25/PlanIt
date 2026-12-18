@@ -21,7 +21,9 @@ export default function RegisterForm({ onSubmit, onValidityChange, onSuccess }) 
     onValidityChange?.({
       nameValid: fullName.trim().length >= 2,
       emailValid: EMAIL_REGEX.test(email.trim()),
-      passwordValid: password.length >= 8,
+      passwordValid:
+        password.length >= 15 &&
+        new TextEncoder().encode(password).length <= 72,
     })
   }, [fullName, email, password, onValidityChange])
 
@@ -41,8 +43,10 @@ export default function RegisterForm({ onSubmit, onValidityChange, onSuccess }) 
 
     if (!password) {
       nextErrors.password = 'Password is required.'
-    } else if (password.length < 8) {
-      nextErrors.password = 'Password must be at least 8 characters.'
+    } else if (password.length < 15) {
+      nextErrors.password = 'Passphrase must be at least 15 characters.'
+    } else if (new TextEncoder().encode(password).length > 72) {
+      nextErrors.password = 'Passphrase must not exceed 72 bytes.'
     }
 
     setErrors(nextErrors)

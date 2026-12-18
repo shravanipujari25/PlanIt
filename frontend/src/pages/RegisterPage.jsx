@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../layouts/AuthLayout'
 import Logo from '../components/Logo'
 import AnimatedHeading from '../components/auth/AnimatedHeading'
@@ -7,9 +7,13 @@ import AuthDecorations from '../components/auth/AuthDecorations'
 import SignupMascot from '../components/auth/SignupMascot'
 import SignupProgress from '../components/auth/SignupProgress'
 import RegisterForm from '../components/auth/RegisterForm'
-import { register as registerRequest } from '../services/authService'
+import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 
 export default function RegisterPage() {
+  const navigate = useNavigate()
+  const { register } = useAuth()
+  const { showToast } = useToast()
   const [validity, setValidity] = useState({
     nameValid: false,
     emailValid: false,
@@ -28,7 +32,15 @@ export default function RegisterPage() {
   ].filter(Boolean).length
 
   const handleRegisterSubmit = async (payload) => {
-    return registerRequest(payload)
+    const res = await register(payload)
+    if (res?.ok) {
+      showToast({
+        title: 'Account created! Please sign in to continue.',
+        type: 'success',
+      })
+      setTimeout(() => navigate('/signin', { replace: true }), 800)
+    }
+    return res
   }
 
   const illustrationPanel = (

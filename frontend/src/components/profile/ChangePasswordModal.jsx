@@ -1,23 +1,42 @@
 import { useState, useMemo, useEffect } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Eye, EyeOff, Lock, LockOpen, CheckCircle2, AlertCircle, X } from 'lucide-react'
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  LockOpen,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  ShieldAlert,
+} from 'lucide-react'
 
 function getPasswordStrength(password) {
   if (!password) {
     return { score: 0, label: '', color: 'bg-[#E5E7EB]', textColor: 'text-[#A3A3A3]' }
   }
+  const bytes = new TextEncoder().encode(password).length
+  if (bytes > 72) {
+    return {
+      score: 1,
+      label: 'Too long (max 72 bytes)',
+      color: 'bg-rose-500',
+      textColor: 'text-rose-600',
+    }
+  }
   let score = 0
-  if (password.length >= 8) score += 1
-  if (/[A-Z]/.test(password)) score += 1
-  if (/[0-9]/.test(password)) score += 1
-  if (/[^A-Za-z0-9]/.test(password)) score += 1
+  if (password.length >= 15) score += 2
+  else if (password.length >= 8) score += 1
+  if (password.length >= 20) score += 1
+  if (/[^A-Za-z0-9]/.test(password) || /\s/.test(password)) score += 1
+  score = Math.min(4, score)
 
   const levels = [
-    { label: 'Weak', color: 'bg-rose-500', textColor: 'text-rose-600' },
-    { label: 'Weak', color: 'bg-rose-500', textColor: 'text-rose-600' },
-    { label: 'Fair', color: 'bg-amber-500', textColor: 'text-amber-600' },
+    { label: 'Too short', color: 'bg-rose-500', textColor: 'text-rose-600' },
+    { label: 'Too short', color: 'bg-rose-500', textColor: 'text-rose-600' },
     { label: 'Good', color: 'bg-[#20C4E8]', textColor: 'text-[#0E9BB8]' },
     { label: 'Strong', color: 'bg-emerald-500', textColor: 'text-emerald-600' },
+    { label: 'Very Strong', color: 'bg-emerald-600', textColor: 'text-emerald-700' },
   ]
   return { score, ...levels[score] }
 }
@@ -50,16 +69,32 @@ export default function ChangePasswordModal({
 
   if (!isOpen) return null
 
+  const newBytes = new TextEncoder().encode(newPassword).length
+  const isFormValid =
+    Boolean(currentPassword) &&
+    newPassword.length >= 15 &&
+    newBytes <= 72 &&
+    newPassword !== currentPassword &&
+    confirmPassword === newPassword
+
   const validate = () => {
     const next = {}
     if (!currentPassword) next.currentPassword = 'Current password is required.'
-    if (!newPassword) next.newPassword = 'New password is required.'
-    else if (newPassword.length < 8)
-      next.newPassword = 'Must be at least 8 characters.'
-    if (!confirmPassword)
-      next.confirmPassword = 'Please confirm your new password.'
-    else if (newPassword !== confirmPassword)
+    if (!newPassword) {
+      next.newPassword = 'New passphrase is required.'
+    } else if (newPassword.length < 15) {
+      next.newPassword = 'Passphrase must be at least 15 characters.'
+    } else if (newBytes > 72) {
+      next.newPassword = 'Passphrase must not exceed 72 bytes.'
+    } else if (newPassword === currentPassword) {
+      next.newPassword = 'New passphrase must differ from your current one.'
+    }
+
+    if (!confirmPassword) {
+      next.confirmPassword = 'Please confirm your new passphrase.'
+    } else if (newPassword !== confirmPassword) {
       next.confirmPassword = 'Passwords do not match.'
+    }
 
     setErrors(next)
     return Object.keys(next).length === 0
@@ -72,18 +107,22 @@ export default function ChangePasswordModal({
 
     setIsSubmitting(true)
     try {
-      const result = await onChangePassword({ currentPassword, newPassword })
+      const result = await onChangePassword({
+        currentPassword,
+        newPassword,
+        confirmPassword,
+      })
       if (result?.ok) {
         setCurrentPassword('')
         setNewPassword('')
         setConfirmPassword('')
-        setFeedback({ type: 'success', text: 'Safe and sound!' })
+        setFeedback({ type: 'success', text: 'Safe and sound! Redirecting to sign in...' })
       } else {
         setFeedback({
-          type: 'info',
+          type: 'error',
           text:
             result?.message ||
-            'Connect backend API to verify current password and save the new one.',
+            'Unable to update password. Please verify your current password.',
         })
       }
     } catch {
@@ -120,7 +159,6 @@ export default function ChangePasswordModal({
             <X className="h-4 w-4" />
           </button>
 
-          {/* Animated Lock Icon */}
           <motion.div
             initial={{ rotate: -10, scale: 0.9 }}
             animate={{ rotate: 0, scale: 1 }}
@@ -136,8 +174,13 @@ export default function ChangePasswordModal({
             Update your password
           </h2>
           <p className="text-xs font-medium text-[#737373]">
-            Verify your current password before setting a new one.
+            Use a passphrase of at least 15 characters (up to 72 bytes).
           </p>
+
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>Changing your password will sign you out of all devices.</span>
+          </div>
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
             {/* Current Password */}
@@ -151,6 +194,7 @@ export default function ChangePasswordModal({
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Enter current password"
+                  autoComplete="current-password"
                   className="w-full bg-transparent text-sm font-semibold text-[#171717] focus:outline-none"
                 />
                 <button
@@ -172,14 +216,15 @@ export default function ChangePasswordModal({
             {/* New Password */}
             <div>
               <label className="block text-[11px] font-extrabold tracking-wider text-[#525252] uppercase">
-                New password
+                New passphrase
               </label>
               <div className="mt-1 flex items-center gap-2 rounded-2xl border-2 border-[#171717] bg-white px-3.5 py-2">
                 <input
                   type={showNew ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="At least 8 characters"
+                  placeholder="At least 15 characters"
+                  autoComplete="new-password"
                   className="w-full bg-transparent text-sm font-semibold text-[#171717] focus:outline-none"
                 />
                 <button
@@ -218,14 +263,15 @@ export default function ChangePasswordModal({
             {/* Confirm New Password */}
             <div>
               <label className="block text-[11px] font-extrabold tracking-wider text-[#525252] uppercase">
-                Confirm new password
+                Confirm new passphrase
               </label>
               <div className="mt-1 flex items-center gap-2 rounded-2xl border-2 border-[#171717] bg-white px-3.5 py-2">
                 <input
                   type={showConfirm ? 'text' : 'password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter new password"
+                  placeholder="Re-enter new passphrase"
+                  autoComplete="new-password"
                   className="w-full bg-transparent text-sm font-semibold text-[#171717] focus:outline-none"
                 />
                 <button
@@ -249,9 +295,7 @@ export default function ChangePasswordModal({
                 className={`flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-bold ${
                   feedback.type === 'success'
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                    : feedback.type === 'error'
-                    ? 'border-rose-300 bg-rose-50 text-rose-700'
-                    : 'border-[#C7D2FE] bg-[#EFF6FF] text-[#2563EB]'
+                    : 'border-rose-300 bg-rose-50 text-rose-700'
                 }`}
               >
                 {feedback.type === 'success' ? (
@@ -273,8 +317,8 @@ export default function ChangePasswordModal({
               </button>
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className="rounded-full border-2 border-[#171717] bg-[#2563EB] px-5 py-2 text-xs font-extrabold text-white shadow-[0_3px_0_#171717] hover:bg-[#1D4ED8] disabled:opacity-50 cursor-pointer"
+                disabled={!isFormValid || isSubmitting}
+                className="rounded-full border-2 border-[#171717] bg-[#2563EB] px-5 py-2 text-xs font-extrabold text-white shadow-[0_3px_0_#171717] hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? 'Updating...' : 'Update Password'}
               </button>

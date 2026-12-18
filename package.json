@@ -1,0 +1,16 @@
+{
+  "name": "planit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PlanIt personal productivity application (single-server React + Express)",
+  "scripts": {
+    "dev": "npm --prefix backend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "lint": "npm --prefix frontend run lint",
+    "test": "node --test backend/tests/*.test.js",
+    "indexes:sync": "node backend/src/scripts/syncIndexes.js",
+    "users:cleanup-photos": "node backend/src/scripts/removeCustomProfilePictures.js",
+    "users:cleanup-photos:dry-run": "node backend/src/scripts/removeCustomProfilePictures.js --dry-run"
+  }
+}

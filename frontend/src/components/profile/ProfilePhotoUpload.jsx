@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Upload, Trash2, Sparkles, X, Image as ImageIcon } from 'lucide-react'
 
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
-const MAX_SIZE_BYTES = 5 * 1024 * 1024 // 5 MB
+const MAX_SIZE_BYTES = 2 * 1024 * 1024 // 2 MB
 
 export default function ProfilePhotoUpload({
   isOpen,
@@ -14,7 +14,6 @@ export default function ProfilePhotoUpload({
 }) {
   const inputRef = useRef(null)
   const [previewUrl, setPreviewUrl] = useState(currentPhotoUrl || null)
-  const [selectedFile, setSelectedFile] = useState(null)
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -37,23 +36,35 @@ export default function ProfilePhotoUpload({
       return
     }
     if (file.size > MAX_SIZE_BYTES) {
-      setError('Photo size must be 5 MB or less.')
+      setError('Photo size must be 2 MB or less.')
       return
     }
     setError('')
-    setSelectedFile(file)
-    setPreviewUrl(URL.createObjectURL(file))
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPreviewUrl(reader.result)
+      }
+    }
+    reader.readAsDataURL(file)
   }
 
   const handleConfirm = async () => {
-    if (!selectedFile && !previewUrl) {
-      onClose()
-      return
-    }
     setSaving(true)
+    setError('')
     try {
-      await onSavePhoto({ file: selectedFile, previewUrl })
-      onClose()
+      if (!previewUrl) {
+        const res = await onReturnToCharacter()
+        if (res?.ok !== false) onClose()
+        else setError(res?.message || 'Could not remove photo.')
+        return
+      }
+      const res = await onSavePhoto({ dataUrl: previewUrl })
+      if (res?.ok) {
+        onClose()
+      } else {
+        setError(res?.message || 'Could not save photo.')
+      }
     } finally {
       setSaving(false)
     }
@@ -91,7 +102,7 @@ export default function ProfilePhotoUpload({
             Drop a favorite snapshot or browse from your device.
           </p>
 
-          {/* Polaroid Preview Sliding In */}
+          {/* Polaroid Preview */}
           <div className="my-5 flex justify-center">
             <div className="w-44 rounded-2xl border-2 border-[#171717] bg-white p-2.5 pb-4 shadow-[0_4px_0_#171717]">
               <div className="flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F5F5F0]">
@@ -155,7 +166,7 @@ export default function ProfilePhotoUpload({
               {previewUrl ? 'Replace photo' : 'Browse files'}
             </button>
             <p className="mt-1.5 text-[10px] font-medium text-[#737373]">
-              PNG, JPG, WebP, or GIF up to 5 MB
+              PNG, JPG, WebP, or GIF up to 2 MB
             </p>
           </div>
 
@@ -173,7 +184,6 @@ export default function ProfilePhotoUpload({
                   type="button"
                   onClick={() => {
                     setPreviewUrl(null)
-                    setSelectedFile(null)
                     if (inputRef.current) inputRef.current.value = ''
                   }}
                   className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-bold text-rose-600 cursor-pointer"
@@ -186,8 +196,8 @@ export default function ProfilePhotoUpload({
               <button
                 type="button"
                 onClick={async () => {
-                  await onReturnToCharacter()
-                  onClose()
+                  const res = await onReturnToCharacter()
+                  if (res?.ok !== false) onClose()
                 }}
                 className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-[11px] font-bold text-[#2563EB] hover:bg-[#EFF6FF] cursor-pointer"
               >

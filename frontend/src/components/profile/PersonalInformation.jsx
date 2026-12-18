@@ -7,19 +7,17 @@ export default function PersonalInformation({ user, onSaveProfile }) {
   const [editing, setEditing] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
-  const handleSave = async ({ fullName, email }) => {
+  const handleSave = async ({ fullName }) => {
     setFeedback(null)
     try {
-      const result = await onSaveProfile({ fullName, email })
+      const result = await onSaveProfile({ fullName })
       if (result?.ok) {
         setEditing(false)
-        setFeedback({ type: 'success', text: 'All updated. Looking good!' })
+        setFeedback({ type: 'success', text: 'Profile updated successfully' })
       } else {
         setFeedback({
-          type: 'info',
-          text:
-            result?.message ||
-            'Details validated. Connect backend API (with email verification for email changes) to persist.',
+          type: 'error',
+          text: result?.message || 'Unable to save profile changes right now.',
         })
       }
     } catch {
@@ -120,9 +118,7 @@ export default function PersonalInformation({ user, onSaveProfile }) {
             className={`mt-4 flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold ${
               feedback.type === 'success'
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                : feedback.type === 'error'
-                ? 'border-rose-300 bg-rose-50 text-rose-700'
-                : 'border-[#C7D2FE] bg-[#EFF6FF] text-[#2563EB]'
+                : 'border-rose-300 bg-rose-50 text-rose-700'
             }`}
           >
             {feedback.type === 'success' ? (

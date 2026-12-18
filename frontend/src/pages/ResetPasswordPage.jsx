@@ -1,18 +1,30 @@
-import { useSearchParams, Link } from 'react-router-dom'
+import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../layouts/AuthLayout'
 import Logo from '../components/Logo'
 import AnimatedHeading from '../components/auth/AnimatedHeading'
 import AuthDecorations from '../components/auth/AuthDecorations'
 import ForgotPasswordIllustration from '../components/auth/ForgotPasswordIllustration'
 import ResetPasswordForm from '../components/auth/ResetPasswordForm'
-import { resetPassword } from '../services/authService'
+import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const { resetPassword } = useAuth()
+  const { showToast } = useToast()
   const token = searchParams.get('token') || ''
 
   const handleResetPassword = async (payload) => {
-    return resetPassword(payload)
+    const res = await resetPassword(payload)
+    if (res?.ok) {
+      showToast({
+        title: 'Password updated! Please sign in with your new passphrase.',
+        type: 'success',
+      })
+      navigate('/signin', { replace: true })
+    }
+    return res
   }
 
   const illustrationPanel = (

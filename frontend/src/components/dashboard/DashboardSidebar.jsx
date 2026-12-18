@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import Logo from '../Logo'
 import { usePlanIt } from '../../context/PlanItContext'
+import { useAuth } from '../../context/AuthContext'
 import { getAvatarById } from '../../constants/avatars'
 import Avatar from '../ui/Avatar'
 import { getFocusStorageKey } from '../../hooks/useFocusTimer'
@@ -44,6 +45,7 @@ export default function DashboardSidebar({
   const location = useLocation()
   const navigate = useNavigate()
   const { user, stats } = usePlanIt()
+  const { logout } = useAuth()
   const avatar = getAvatarById(user.avatarId)
   const [focusActive, setFocusActive] = useState(() => readIsFocusActive(user.id))
 
@@ -229,9 +231,10 @@ export default function DashboardSidebar({
 
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 onCloseMobile?.()
-                navigate('/signin')
+                await logout()
+                navigate('/signin', { replace: true })
               }}
               title={isCollapsed ? 'Log Out' : undefined}
               className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50 cursor-pointer ${
@@ -273,7 +276,6 @@ export default function DashboardSidebar({
           >
             <Avatar
               avatarId={user.avatarId}
-              customAvatarUrl={user.customAvatarUrl}
               alt={user.fullName}
               className="h-8 w-8 border border-[#171717]"
               rounded="rounded-xl"
