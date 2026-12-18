@@ -39,27 +39,102 @@ export default function DiaryCalendar({
     [cursorDate]
   )
 
+  const activeMonth = useMemo(
+    () =>
+      `${cursorDate.getFullYear()}-${String(cursorDate.getMonth() + 1).padStart(2, '0')}`,
+    [cursorDate]
+  )
+
   // Private per-user diary state (moods, journals, stickers)
   const [moods, setMoods] = useState({})
   const [journals, setJournals] = useState({})
   const [stickers, setStickers] = useState({})
 
   useEffect(() => {
+    setMoods({})
+    setJournals({})
+    setStickers({})
+  }, [user?.id])
+
+  useEffect(() => {
+    if (!user?.id) return
     let mounted = true
-    Promise.all([
-      diaryService.getMoods(user.id),
-      diaryService.getJournals(user.id),
-      diaryService.getStickers(user.id),
-    ]).then(([m, j, s]) => {
-      if (!mounted) return
-      setMoods(m)
-      setJournals(j)
-      setStickers(s)
-    })
+    diaryService
+      .fetchDiaryByMonth(activeMonth)
+      .then((entries) => {
+        if (!mounted) return
+        setMoods((prev) => {
+          const next = { ...prev }
+          for (const item of entries) {
+            if (item.mood) next[item.entryDate] = item.mood
+            else delete next[item.entryDate]
+          }
+          return next
+        })
+        setStickers((prev) => {
+          const next = { ...prev }
+          for (const item of entries) {
+            if (Array.isArray(item.stickers) && item.stickers.length > 0) {
+              next[item.entryDate] = item.stickers
+            } else {
+              delete next[item.entryDate]
+            }
+          }
+          return next
+        })
+      })
+      .catch(() => {
+        // Keep existing state on transient error
+      })
     return () => {
       mounted = false
     }
-  }, [user.id])
+  }, [user?.id, activeMonth])
+
+  useEffect(() => {
+    if (!user?.id || !selectedDateISO) return
+    let mounted = true
+    diaryService
+      .fetchDiaryByDate(selectedDateISO)
+      .then((entry) => {
+        if (!mounted) return
+        setJournals((prev) => {
+          const next = { ...prev }
+          if (entry && entry.content) {
+            next[selectedDateISO] = {
+              text: entry.content,
+              updatedAt: entry.updatedAt,
+            }
+          } else {
+            delete next[selectedDateISO]
+          }
+          return next
+        })
+        if (entry) {
+          setMoods((prev) => {
+            const next = { ...prev }
+            if (entry.mood) next[selectedDateISO] = entry.mood
+            else delete next[selectedDateISO]
+            return next
+          })
+          setStickers((prev) => {
+            const next = { ...prev }
+            if (Array.isArray(entry.stickers) && entry.stickers.length > 0) {
+              next[selectedDateISO] = entry.stickers
+            } else {
+              delete next[selectedDateISO]
+            }
+            return next
+          })
+        }
+      })
+      .catch(() => {
+        // Keep existing state on transient error
+      })
+    return () => {
+      mounted = false
+    }
+  }, [user?.id, selectedDateISO])
 
   // Personal tasks only (keep private & separate from team projects)
   const personalTasks = useMemo(
@@ -92,46 +167,95 @@ export default function DiaryCalendar({
   }
 
   const handleSelectMood = async (moodId) => {
-    const res = await diaryService.saveMood(user.id, selectedDateISO, moodId)
-    if (res.ok) setMoods({ ...res.data })
+    const res = await diaryService.saveMood(user?.id, selectedDateISO, moodId)
+    if (res.ok) {
+      setMoods((prev) => {
+        const next = { ...prev }
+        if (res.entry?.mood) next[selectedDateISO] = res.entry.mood
+        else delete next[selectedDateISO]
+        return next
+      })
+    } else {
+      showToast({ title: 'Could not save mood.', type: 'error' })
+    }
   }
 
   const handleSaveJournal = useCallback(
     async (dateISO, text) => {
-      const res = await diaryService.saveJournalEntry(user.id, dateISO, text)
-      if (res.ok) setJournals({ ...res.data })
+      const res = await diaryService.saveJournalEntry(user?.id, dateISO, text)
+      if (res.ok) {
+        setJournals((prev) => {
+          const next = { ...prev }
+          if (res.entry?.content) {
+            next[dateISO] = {
+              text: res.entry.content,
+              updatedAt: res.entry.updatedAt,
+            }
+          } else {
+            delete next[dateISO]
+          }
+          return next
+        })
+      } else {
+        showToast({ title: 'Could not save diary note.', type: 'error' })
+      }
     },
-    [user.id]
+    [user?.id, showToast]
   )
 
   const handleDeleteJournal = useCallback(
     async (dateISO) => {
-      const res = await diaryService.deleteJournalEntry(user.id, dateISO)
-      if (res.ok) setJournals({ ...res.data })
+      const res = await diaryService.deleteJournalEntry(user?.id, dateISO)
+      if (res.ok) {
+        setJournals((prev) => {
+          const next = { ...prev }
+          delete next[dateISO]
+          return next
+        })
+      } else {
+        showToast({ title: 'Could not clear diary note.', type: 'error' })
+      }
     },
-    [user.id]
+    [user?.id, showToast]
   )
 
   const handleAddSticker = async (stickerId) => {
     const current = stickers[selectedDateISO] || []
     const next = [...current, stickerId].slice(0, 5)
     const res = await diaryService.saveDateStickers(
-      user.id,
+      user?.id,
       selectedDateISO,
       next
     )
-    if (res.ok) setStickers({ ...res.data })
+    if (res.ok) {
+      setStickers((prev) => ({
+        ...prev,
+        [selectedDateISO]: res.entry?.stickers || next,
+      }))
+    } else {
+      showToast({ title: 'Could not save sticker.', type: 'error' })
+    }
   }
 
   const handleRemoveSticker = async (idx) => {
     const current = stickers[selectedDateISO] || []
     const next = current.filter((_, i) => i !== idx)
     const res = await diaryService.saveDateStickers(
-      user.id,
+      user?.id,
       selectedDateISO,
       next
     )
-    if (res.ok) setStickers({ ...res.data })
+    if (res.ok) {
+      setStickers((prev) => {
+        const copy = { ...prev }
+        const updated = res.entry?.stickers || next
+        if (updated.length > 0) copy[selectedDateISO] = updated
+        else delete copy[selectedDateISO]
+        return copy
+      })
+    } else {
+      showToast({ title: 'Could not remove sticker.', type: 'error' })
+    }
   }
 
   const handleConfirmDelete = async () => {

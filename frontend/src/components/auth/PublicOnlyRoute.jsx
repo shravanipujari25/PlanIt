@@ -13,7 +13,10 @@ export default function PublicOnlyRoute({ children }) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />
+    const hasPendingInvite =
+      typeof window !== 'undefined' &&
+      Boolean(sessionStorage.getItem('planit_pending_invite_token'))
+    return <Navigate to={hasPendingInvite ? '/team/invite' : '/dashboard'} replace />
   }
 
   return children

@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useRef, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { format } from 'date-fns'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -9,32 +10,146 @@ import {
   Menu,
   UserRound,
   LogOut,
+  Clock,
+  Coffee,
+  Sprout,
+  Users,
+  ShieldCheck,
+  CheckCheck,
+  ArrowRight,
 } from 'lucide-react'
 import { usePlanIt } from '../../context/PlanItContext'
 import { useAuth } from '../../context/AuthContext'
+import { useNotifications } from '../../context/NotificationContext'
 import Avatar from '../ui/Avatar'
 
-export default function DashboardNavbar({
-  onOpenMobileMenu,
-  onOpenNotifications,
-}) {
+function getCategoryMeta(category) {
+  switch (category) {
+    case 'tasks':
+      return { icon: Clock, bg: 'bg-[#FDE047]', color: 'text-[#171717]' }
+    case 'calendar':
+      return { icon: CalendarDays, bg: 'bg-sky-100', color: 'text-sky-700' }
+    case 'focus':
+      return { icon: Coffee, bg: 'bg-amber-100', color: 'text-amber-800' }
+    case 'garden':
+      return { icon: Sprout, bg: 'bg-emerald-100', color: 'text-emerald-700' }
+    case 'teams':
+      return { icon: Users, bg: 'bg-blue-100', color: 'text-[#2563EB]' }
+    case 'security':
+      return { icon: ShieldCheck, bg: 'bg-rose-100', color: 'text-rose-700' }
+    default:
+      return { icon: Bell, bg: 'bg-neutral-100', color: 'text-[#171717]' }
+  }
+}
+
+function formatRelativeTime(iso) {
+  if (!iso) return ''
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
+  if (diffSec < 60) return 'Just now'
+  const mins = Math.floor(diffSec / 60)
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  return new Date(iso).toLocaleDateString()
+}
+
+export default function DashboardNavbar({ onOpenMobileMenu }) {
   const navigate = useNavigate()
-  const { user, stats } = usePlanIt()
+  const location = useLocation()
+  const { user } = usePlanIt()
   const { logout } = useAuth()
+  const { notifications, unreadCount, markAsRead, markAllAsRead } =
+    useNotifications()
+
   const [profileOpen, setProfileOpen] = useState(false)
+  const [notifOpen, setNotifOpen] = useState(false)
+  const [bellRingKey, setBellRingKey] = useState(0)
+  const [dropdownPos, setDropdownPos] = useState({ top: 64, right: 16 })
+
   const profileRef = useRef(null)
+  const bellBtnRef = useRef(null)
+  const dropdownRef = useRef(null)
+  const prevUnreadRef = useRef(unreadCount)
 
   const todayFormatted = format(new Date(), 'EEEE, MMMM d, yyyy')
+  const latestFive = notifications.slice(0, 5)
+
+  // Subtle bell animation when unread count increases
+  useEffect(() => {
+    if (unreadCount > prevUnreadRef.current) {
+      setBellRingKey((k) => k + 1)
+    }
+    prevUnreadRef.current = unreadCount
+  }, [unreadCount])
+
+  // Close dropdowns on route navigation
+  useEffect(() => {
+    setNotifOpen(false)
+    setProfileOpen(false)
+  }, [location.pathname])
+
+  const updateDropdownPosition = useCallback(() => {
+    if (!bellBtnRef.current) return
+    const rect = bellBtnRef.current.getBoundingClientRect()
+    const viewportW = window.innerWidth
+    const rightOffset = Math.max(12, viewportW - rect.right)
+    setDropdownPos({
+      top: rect.bottom + 10,
+      right: rightOffset,
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!notifOpen) return undefined
+    updateDropdownPosition()
+    window.addEventListener('resize', updateDropdownPosition)
+    window.addEventListener('scroll', updateDropdownPosition, true)
+    return () => {
+      window.removeEventListener('resize', updateDropdownPosition)
+      window.removeEventListener('scroll', updateDropdownPosition, true)
+    }
+  }, [notifOpen, updateDropdownPosition])
 
   useEffect(() => {
     const handleClick = (e) => {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setProfileOpen(false)
       }
+      if (
+        notifOpen &&
+        bellBtnRef.current &&
+        !bellBtnRef.current.contains(e.target) &&
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target)
+      ) {
+        setNotifOpen(false)
+      }
+    }
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setNotifOpen(false)
+        setProfileOpen(false)
+      }
     }
     document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [])
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClick)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [notifOpen])
+
+  const handleNotificationClick = async (item) => {
+    if (!item.isRead) {
+      await markAsRead(item.id)
+    }
+    setNotifOpen(false)
+    if (item.actionPath && item.actionPath.startsWith('/')) {
+      navigate(item.actionPath)
+    }
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white/90 backdrop-blur-md">
@@ -59,15 +174,27 @@ export default function DashboardNavbar({
         {/* Right: Notification Bell + User Avatar & Profile Dropdown */}
         <div className="flex items-center gap-3">
           <button
+            ref={bellBtnRef}
             type="button"
-            onClick={onOpenNotifications}
-            aria-label="Open notifications"
-            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7EB] bg-[#F5F5F0] text-[#171717] transition hover:border-[#171717] hover:bg-white cursor-pointer"
+            onClick={() => {
+              setProfileOpen(false)
+              setNotifOpen((prev) => !prev)
+            }}
+            aria-label="Notifications"
+            aria-expanded={notifOpen}
+            className="relative flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#171717] bg-[#F5F5F0] text-[#171717] transition hover:bg-white cursor-pointer"
           >
-            <Bell className="h-4 w-4" />
-            {stats.unreadNotificationsCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#2563EB] px-1 text-[10px] font-extrabold text-white">
-                {stats.unreadNotificationsCount}
+            <motion.div
+              key={bellRingKey}
+              initial={bellRingKey > 0 ? { rotate: -14 } : false}
+              animate={{ rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 14 }}
+            >
+              <Bell className="h-4 w-4" />
+            </motion.div>
+            {unreadCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[18px] items-center justify-center rounded-full border border-[#171717] bg-[#2563EB] px-1 text-[10px] font-extrabold text-white">
+                {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
           </button>
@@ -75,7 +202,10 @@ export default function DashboardNavbar({
           <div ref={profileRef} className="relative">
             <button
               type="button"
-              onClick={() => setProfileOpen((p) => !p)}
+              onClick={() => {
+                setNotifOpen(false)
+                setProfileOpen((p) => !p)
+              }}
               aria-expanded={profileOpen}
               className="flex items-center gap-2 rounded-2xl border border-[#E5E7EB] bg-[#F5F5F0] py-1 pr-2.5 pl-1 transition hover:border-[#171717] hover:bg-white cursor-pointer"
             >
@@ -108,17 +238,14 @@ export default function DashboardNavbar({
                     <UserRound className="h-3.5 w-3.5 text-[#2563EB]" />
                     My Profile
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false)
-                      onOpenNotifications()
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-[#171717] hover:bg-[#F5F5F0] cursor-pointer"
+                  <Link
+                    to="/notifications"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-[#171717] hover:bg-[#F5F5F0]"
                   >
                     <Bell className="h-3.5 w-3.5 text-[#2563EB]" />
                     Notifications
-                  </button>
+                  </Link>
                   <div className="my-1 border-t border-[#E5E7EB]" />
                   <button
                     type="button"
@@ -138,6 +265,120 @@ export default function DashboardNavbar({
           </div>
         </div>
       </div>
+
+      {/* Floating Notification Dropdown via Portal */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {notifOpen && (
+              <motion.div
+                ref={dropdownRef}
+                initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                transition={{ duration: 0.16 }}
+                style={{
+                  position: 'fixed',
+                  top: `${dropdownPos.top}px`,
+                  right: `${dropdownPos.right}px`,
+                }}
+                className="z-50 w-[min(92vw,360px)] overflow-hidden rounded-[24px] border-2 border-[#171717] bg-white shadow-[0_7px_0_#171717]"
+              >
+                {/* Dropdown Header */}
+                <div className="flex items-center justify-between border-b-2 border-[#171717] bg-[#FFFEF5] px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-black text-[#171717]">
+                      Notifications
+                    </h3>
+                    {unreadCount > 0 && (
+                      <span className="rounded-full border border-[#171717] bg-[#FDE047] px-2 py-0.5 text-[10px] font-extrabold text-[#171717]">
+                        {unreadCount > 99 ? '99+' : unreadCount} unread
+                      </span>
+                    )}
+                  </div>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => markAllAsRead()}
+                      className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#2563EB] hover:underline cursor-pointer"
+                    >
+                      <CheckCheck className="h-3.5 w-3.5" />
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+
+                {/* Latest 5 Notifications */}
+                <div className="max-h-80 overflow-y-auto divide-y divide-neutral-100">
+                  {latestFive.length === 0 ? (
+                    <div className="px-5 py-8 text-center">
+                      <Bell className="mx-auto h-7 w-7 text-[#2563EB]" />
+                      <p className="mt-2 text-sm font-extrabold text-[#171717]">
+                        You&apos;re all caught up!
+                      </p>
+                      <p className="mt-0.5 text-xs font-medium text-neutral-500">
+                        New reminders and updates will appear here.
+                      </p>
+                    </div>
+                  ) : (
+                    latestFive.map((item) => {
+                      const meta = getCategoryMeta(item.category)
+                      const Icon = meta.icon
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleNotificationClick(item)}
+                          className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-[#F5F5F0] cursor-pointer ${
+                            item.isRead ? 'bg-white' : 'bg-blue-50/40'
+                          }`}
+                        >
+                          <div
+                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#171717] ${meta.bg} ${meta.color}`}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="truncate text-xs font-extrabold text-[#171717]">
+                                {item.title}
+                              </p>
+                              {!item.isRead && (
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] font-medium text-neutral-600">
+                              {item.message}
+                            </p>
+                            <p className="mt-1 text-[10px] font-bold text-neutral-400">
+                              {formatRelativeTime(item.createdAt)}
+                            </p>
+                          </div>
+                        </button>
+                      )
+                    })
+                  )}
+                </div>
+
+                {/* Footer */}
+                <div className="border-t-2 border-[#171717] bg-[#FFFEF5] px-4 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifOpen(false)
+                      navigate('/notifications')
+                    }}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full border-2 border-[#171717] bg-[#FDE047] py-1.5 text-xs font-extrabold text-[#171717] hover:bg-[#2563EB] hover:text-white transition cursor-pointer"
+                  >
+                    View all notifications
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
     </header>
   )
 }

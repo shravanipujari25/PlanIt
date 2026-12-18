@@ -13,6 +13,16 @@ import { errorMiddleware } from './middlewares/error.middleware.js'
 import healthRoutes from './routes/health.routes.js'
 import authRoutes from './routes/auth.routes.js'
 import userRoutes from './routes/user.routes.js'
+import taskRoutes from './routes/task.routes.js'
+import dashboardRoutes from './routes/dashboard.routes.js'
+import calendarRoutes from './routes/calendar.routes.js'
+import diaryRoutes from './routes/diary.routes.js'
+import focusRoutes from './routes/focus.routes.js'
+import analyticsRoutes from './routes/analytics.routes.js'
+import gardenRoutes from './routes/garden.routes.js'
+import achievementRoutes from './routes/achievement.routes.js'
+import teamRoutes from './routes/team.routes.js'
+import notificationRoutes from './routes/notification.routes.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(__dirname, '../..')
@@ -81,6 +91,16 @@ export async function createApp({ httpServer = null } = {}) {
   app.use('/api/health', healthRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/users', userRoutes)
+  app.use('/api/tasks', taskRoutes)
+  app.use('/api/dashboard', dashboardRoutes)
+  app.use('/api/calendar', calendarRoutes)
+  app.use('/api/diary', diaryRoutes)
+  app.use('/api/focus', focusRoutes)
+  app.use('/api/analytics', analyticsRoutes)
+  app.use('/api/garden', gardenRoutes)
+  app.use('/api/achievements', achievementRoutes)
+  app.use('/api/teams', teamRoutes)
+  app.use('/api/notifications', notificationRoutes)
 
   // Unknown /api/* routes always return JSON 404 instead of React HTML
   app.use('/api', notFoundMiddleware)

@@ -11,12 +11,19 @@ import {
   ShieldAlert,
 } from 'lucide-react'
 
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_BYTES,
+  getUtf8ByteLength,
+  validateNewPassword,
+} from '../../utils/passwordPolicy'
+
 function getPasswordStrength(password) {
   if (!password) {
     return { score: 0, label: '', color: 'bg-[#E5E7EB]', textColor: 'text-[#A3A3A3]' }
   }
-  const bytes = new TextEncoder().encode(password).length
-  if (bytes > 72) {
+  const bytes = getUtf8ByteLength(password)
+  if (bytes > PASSWORD_MAX_BYTES) {
     return {
       score: 1,
       label: 'Too long (max 72 bytes)',
@@ -24,10 +31,16 @@ function getPasswordStrength(password) {
       textColor: 'text-rose-600',
     }
   }
-  let score = 0
-  if (password.length >= 15) score += 2
-  else if (password.length >= 8) score += 1
-  if (password.length >= 20) score += 1
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return {
+      score: 1,
+      label: 'Too short',
+      color: 'bg-rose-500',
+      textColor: 'text-rose-600',
+    }
+  }
+  let score = 2
+  if (password.length >= 12) score += 1
   if (/[^A-Za-z0-9]/.test(password) || /\s/.test(password)) score += 1
   score = Math.min(4, score)
 
@@ -69,25 +82,22 @@ export default function ChangePasswordModal({
 
   if (!isOpen) return null
 
-  const newBytes = new TextEncoder().encode(newPassword).length
+  const newBytes = getUtf8ByteLength(newPassword)
   const isFormValid =
     Boolean(currentPassword) &&
-    newPassword.length >= 15 &&
-    newBytes <= 72 &&
+    newPassword.length >= PASSWORD_MIN_LENGTH &&
+    newBytes <= PASSWORD_MAX_BYTES &&
     newPassword !== currentPassword &&
     confirmPassword === newPassword
 
   const validate = () => {
     const next = {}
     if (!currentPassword) next.currentPassword = 'Current password is required.'
-    if (!newPassword) {
-      next.newPassword = 'New passphrase is required.'
-    } else if (newPassword.length < 15) {
-      next.newPassword = 'Passphrase must be at least 15 characters.'
-    } else if (newBytes > 72) {
-      next.newPassword = 'Passphrase must not exceed 72 bytes.'
+    const pwErr = validateNewPassword(newPassword)
+    if (pwErr) {
+      next.newPassword = pwErr
     } else if (newPassword === currentPassword) {
-      next.newPassword = 'New passphrase must differ from your current one.'
+      next.newPassword = 'New password must differ from your current one.'
     }
 
     if (!confirmPassword) {
@@ -223,7 +233,7 @@ export default function ChangePasswordModal({
                   type={showNew ? 'text' : 'password'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="At least 15 characters"
+                  placeholder="At least 8 characters"
                   autoComplete="new-password"
                   className="w-full bg-transparent text-sm font-semibold text-[#171717] focus:outline-none"
                 />

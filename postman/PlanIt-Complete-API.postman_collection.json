@@ -1,0 +1,321 @@
+{
+  "info": {
+    "_postman_id": "planit-complete-api-v1",
+    "name": "PlanIt Complete API (Phases 1-9)",
+    "description": "End-to-end API collection for PlanIt personal productivity backend (http://localhost:5173/api) including ownership isolation and security checks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5173/api" },
+    { "key": "accessToken", "value": "" },
+    { "key": "userBToken", "value": "" },
+    { "key": "taskId", "value": "" },
+    { "key": "eventId", "value": "" },
+    { "key": "focusSessionId", "value": "" },
+    { "key": "todayDate", "value": "2026-12-18" },
+    { "key": "currentMonth", "value": "2026-12" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "01 - Auth",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        },
+        {
+          "name": "Register User A",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Alice Planner\",\n  \"email\": \"alice@example.com\",\n  \"password\": \"StrongPass!123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/signup"
+          }
+        },
+        {
+          "name": "Sign In User A",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"StrongPass!123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/signin"
+          }
+        },
+        {
+          "name": "Refresh Access Token",
+          "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh" }
+        },
+        {
+          "name": "Sign Out",
+          "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" }
+        }
+      ]
+    },
+    {
+      "name": "02 - User Profile",
+      "item": [
+        {
+          "name": "Get My Profile",
+          "request": { "method": "GET", "url": "{{baseUrl}}/users/me" }
+        },
+        {
+          "name": "Update Full Name",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Alice P.\"\n}" },
+            "url": "{{baseUrl}}/users/me"
+          }
+        },
+        {
+          "name": "Update Avatar",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"avatarId\": \"fox\"\n}" },
+            "url": "{{baseUrl}}/users/me/avatar"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Tasks",
+      "item": [
+        {
+          "name": "Create Task",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Prepare weekly sprint notes\",\n  \"description\": \"Review personal milestones\",\n  \"priority\": \"high\",\n  \"workspace\": \"Work\",\n  \"pinned\": true\n}"
+            },
+            "url": "{{baseUrl}}/tasks"
+          }
+        },
+        {
+          "name": "List Tasks (Search + Filter)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/tasks?status=pending&priority=high&page=1&limit=20"
+          }
+        },
+        {
+          "name": "Get Single Task",
+          "request": { "method": "GET", "url": "{{baseUrl}}/tasks/{{taskId}}" }
+        },
+        {
+          "name": "Update Task",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Prepare weekly sprint notes (updated)\"\n}" },
+            "url": "{{baseUrl}}/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "Complete Task",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/tasks/{{taskId}}/complete?timezone=UTC" }
+        },
+        {
+          "name": "Reopen Task",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/tasks/{{taskId}}/reopen" }
+        },
+        {
+          "name": "Delete Task",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/tasks/{{taskId}}" }
+        }
+      ]
+    },
+    {
+      "name": "04 - Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard Summary",
+          "request": { "method": "GET", "url": "{{baseUrl}}/dashboard?timezone=UTC" }
+        }
+      ]
+    },
+    {
+      "name": "05 - Calendar",
+      "item": [
+        {
+          "name": "Get Calendar Range",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/calendar?start=2026-12-01&end=2026-12-31&timezone=UTC"
+          }
+        },
+        {
+          "name": "Create Calendar Event",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Morning Tea & Reading\",\n  \"date\": \"{{todayDate}}\",\n  \"allDay\": true,\n  \"color\": \"#2563EB\"\n}"
+            },
+            "url": "{{baseUrl}}/calendar/events"
+          }
+        },
+        {
+          "name": "Update Calendar Event",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Morning Reading\"\n}" },
+            "url": "{{baseUrl}}/calendar/events/{{eventId}}"
+          }
+        },
+        {
+          "name": "Delete Calendar Event",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/calendar/events/{{eventId}}" }
+        }
+      ]
+    },
+    {
+      "name": "06 - Diary",
+      "item": [
+        {
+          "name": "Get Monthly Diary Metadata",
+          "request": { "method": "GET", "url": "{{baseUrl}}/diary?month={{currentMonth}}" }
+        },
+        {
+          "name": "Get Diary Entry by Date",
+          "request": { "method": "GET", "url": "{{baseUrl}}/diary?date={{todayDate}}" }
+        },
+        {
+          "name": "Upsert Diary Entry",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Productive and calm day!\",\n  \"mood\": \"amazing\",\n  \"stickers\": [\"star\", \"coffee\"]\n}"
+            },
+            "url": "{{baseUrl}}/diary/{{todayDate}}"
+          }
+        },
+        {
+          "name": "Delete Diary Entry",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/diary/{{todayDate}}" }
+        }
+      ]
+    },
+    {
+      "name": "07 - Focus Room",
+      "item": [
+        {
+          "name": "Start Focus Session (25m Cappuccino)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plannedDurationSeconds\": 1500,\n  \"sessionTitle\": \"Deep Work Block\"\n}"
+            },
+            "url": "{{baseUrl}}/focus/sessions"
+          }
+        },
+        {
+          "name": "Get Active Focus Session",
+          "request": { "method": "GET", "url": "{{baseUrl}}/focus/sessions/active?timezone=UTC" }
+        },
+        {
+          "name": "Pause Focus Session",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/focus/sessions/{{focusSessionId}}/pause" }
+        },
+        {
+          "name": "Resume Focus Session",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/focus/sessions/{{focusSessionId}}/resume" }
+        },
+        {
+          "name": "Complete Focus Session",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/focus/sessions/{{focusSessionId}}/complete?timezone=UTC" }
+        },
+        {
+          "name": "Cancel Focus Session",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/focus/sessions/{{focusSessionId}}/cancel" }
+        },
+        {
+          "name": "Focus Session History",
+          "request": { "method": "GET", "url": "{{baseUrl}}/focus/sessions?page=1&limit=20" }
+        },
+        {
+          "name": "Coffee Collection Summary",
+          "request": { "method": "GET", "url": "{{baseUrl}}/focus/collection" }
+        }
+      ]
+    },
+    {
+      "name": "08 - Analytics & Productivity Garden",
+      "item": [
+        {
+          "name": "Get Analytics (This Month)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/analytics?range=month&timezone=UTC" }
+        },
+        {
+          "name": "Get Productivity Garden",
+          "request": { "method": "GET", "url": "{{baseUrl}}/garden?timezone=UTC" }
+        },
+        {
+          "name": "Get Achievements",
+          "request": { "method": "GET", "url": "{{baseUrl}}/achievements" }
+        }
+      ]
+    },
+    {
+      "name": "09 - Security & Ownership Isolation Tests",
+      "item": [
+        {
+          "name": "Unauthenticated Access Blocked (401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{baseUrl}}/tasks"
+          }
+        },
+        {
+          "name": "User B Accessing User A Task Blocked (404)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userBToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/tasks/{{taskId}}"
+          }
+        },
+        {
+          "name": "Reject Mass Assignment userId on Create Task (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Test\",\n  \"userId\": \"000000000000000000000000\"\n}"
+            },
+            "url": "{{baseUrl}}/tasks"
+          }
+        },
+        {
+          "name": "Reject Premature Focus Completion (400)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/focus/sessions/{{focusSessionId}}/complete"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -9,20 +9,31 @@ import {
 import * as authService from '../services/authService'
 import {
   setAccessToken,
+  getAccessToken,
+  getAuthEpoch,
   clearAccessToken,
   setAuthInvalidatedHandler,
+  markAuthActive,
+  beginAuthLogout,
+  markAuthUnauthenticated,
 } from '../services/apiClient'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [authStatus, setAuthStatus] = useState('initializing') // 'initializing' | 'authenticated' | 'unauthenticated' | 'logging_out'
   const channelRef = useRef(null)
+  const statusRef = useRef('initializing')
+
+  useEffect(() => {
+    statusRef.current = authStatus
+  }, [authStatus])
 
   const clearAuthState = useCallback((broadcast = false) => {
-    clearAccessToken()
+    markAuthUnauthenticated()
     setCurrentUser(null)
+    setAuthStatus('unauthenticated')
     if (broadcast && channelRef.current) {
       channelRef.current.postMessage({ type: 'LOGOUT' })
     }
@@ -30,14 +41,34 @@ export function AuthProvider({ children }) {
 
   // Restore session on page reload via HttpOnly refresh cookie
   const refreshSession = useCallback(async () => {
+    if (statusRef.current === 'logging_out') {
+      return { ok: false }
+    }
+    const startEpoch = getAuthEpoch()
     const refreshed = await authService.refreshSession()
+
+    // Never allow a stale refresh response to overwrite a newer login or logout
+    if (
+      getAuthEpoch() !== startEpoch ||
+      statusRef.current === 'logging_out'
+    ) {
+      return { ok: false, stale: true }
+    }
+
     if (refreshed?.accessToken && refreshed?.user) {
+      markAuthActive()
       setAccessToken(refreshed.accessToken)
       setCurrentUser(refreshed.user)
+      setAuthStatus('authenticated')
       return { ok: true, user: refreshed.user }
     }
-    clearAccessToken()
-    setCurrentUser(null)
+
+    // Only transition to unauthenticated if no newer session was established
+    if (statusRef.current !== 'authenticated' || !getAccessToken()) {
+      markAuthUnauthenticated()
+      setCurrentUser(null)
+      setAuthStatus('unauthenticated')
+    }
     return { ok: false }
   }, [])
 
@@ -57,8 +88,11 @@ export function AuthProvider({ children }) {
     }
 
     let mounted = true
-    refreshSession().finally(() => {
-      if (mounted) setIsLoading(false)
+    refreshSession().then((res) => {
+      if (!mounted) return
+      if (!res?.ok && !res?.stale && statusRef.current === 'initializing') {
+        setAuthStatus('unauthenticated')
+      }
     })
 
     return () => {
@@ -74,17 +108,27 @@ export function AuthProvider({ children }) {
   const login = useCallback(async ({ email, password }) => {
     const res = await authService.login({ email, password })
     if (res.ok && res.data?.accessToken && res.data?.user) {
+      markAuthActive()
       setAccessToken(res.data.accessToken)
       setCurrentUser(res.data.user)
+      setAuthStatus('authenticated')
       channelRef.current?.postMessage({ type: 'LOGIN' })
     }
     return res
   }, [])
 
   const logout = useCallback(async () => {
-    await authService.logout()
-    clearAuthState(true)
-  }, [clearAuthState])
+    setAuthStatus('logging_out')
+    beginAuthLogout()
+    setCurrentUser(null)
+    try {
+      await authService.logout()
+    } finally {
+      markAuthUnauthenticated()
+      setAuthStatus('unauthenticated')
+      channelRef.current?.postMessage({ type: 'LOGOUT' })
+    }
+  }, [])
 
   const getCurrentUser = useCallback(async () => {
     const res = await authService.getCurrentUser()
@@ -117,8 +161,9 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         currentUser,
-        isAuthenticated: Boolean(currentUser),
-        isLoading,
+        authStatus,
+        isAuthenticated: authStatus === 'authenticated' && Boolean(currentUser),
+        isLoading: authStatus === 'initializing',
         register,
         login,
         logout,

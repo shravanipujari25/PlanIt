@@ -6,6 +6,7 @@ import { getCurrentUser, sanitizeUser } from './auth.service.js'
 import { hashPassword, verifyPassword } from './password.service.js'
 import { revokeAllUserSessions } from './token.service.js'
 import { sendPasswordChangedEmail } from './email.service.js'
+import * as notificationService from './notification.service.js'
 
 const SAFE_PROFILE_PROJECTION = 'fullName email avatarId createdAt updatedAt'
 
@@ -91,6 +92,10 @@ export async function changeUserPassword(
   }
 
   await revokeAllUserSessions(user._id)
+  await notificationService.notifyPasswordChanged({
+    userId: user._id,
+    isReset: false,
+  })
   await PasswordResetToken.updateMany(
     { userId: user._id, usedAt: null },
     { $set: { usedAt: now } }

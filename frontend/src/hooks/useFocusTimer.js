@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { getCoffeeById } from '../config/coffeeTypes'
+import * as focusService from '../services/focusService'
 
 const STORAGE_PREFIX = 'planit_focus_room_v1_'
 
@@ -106,22 +107,99 @@ export function useFocusTimer({ userId, onSessionCompleted }) {
     writeStoredSession(userId, session)
   }, [userId, session])
 
-  const finalizeFocusCompletion = useCallback((currentSession) => {
+  // Hydrate active focus session from backend when userId changes; reset on logout
+  useEffect(() => {
+    if (!userId) {
+      completingRef.current = false
+      setSession({
+        sessionId: null,
+        coffeeType: 'cappuccino',
+        linkedTaskId: null,
+        sessionTitle: '',
+        totalDurationSeconds: 25 * 60,
+        breakDurationMinutes: 5,
+        startTimestamp: null,
+        pauseTimestamp: null,
+        accumulatedPausedMs: 0,
+        status: 'idle',
+        breakStartTimestamp: null,
+        breakPauseTimestamp: null,
+        breakAccumulatedPausedMs: 0,
+        breakTotalSeconds: 5 * 60,
+        completedRecorded: false,
+        cupCycleIndex: 1,
+      })
+      return undefined
+    }
+    let active = true
+    focusService.getActiveFocusSession().then((res) => {
+      if (!active || !res.ok) return
+      const serverSession = res.data?.session
+      if (!serverSession) return
+      const nowTs = Date.now()
+      const elapsedMs = (serverSession.elapsedSeconds || 0) * 1000
+      const isPaused = serverSession.status === 'paused'
+      const isCompleted = serverSession.status === 'completed'
+      setNow(nowTs)
+      setSession((prev) => ({
+        ...prev,
+        sessionId: serverSession.id,
+        coffeeType: serverSession.coffeeRewardType || prev.coffeeType || 'cappuccino',
+        linkedTaskId: serverSession.taskId || null,
+        sessionTitle: serverSession.sessionTitle || '',
+        totalDurationSeconds: serverSession.plannedDurationSeconds || prev.totalDurationSeconds,
+        startTimestamp: nowTs - elapsedMs,
+        pauseTimestamp: isPaused ? nowTs : null,
+        accumulatedPausedMs: 0,
+        status: isCompleted ? 'completed' : serverSession.status,
+        completedRecorded: isCompleted,
+      }))
+      if (isCompleted && res.data?.autoCompleted) {
+        const coffee = getCoffeeById(serverSession.coffeeRewardType || 'cappuccino')
+        onCompletedRef.current?.({
+          id: serverSession.id,
+          taskId: serverSession.taskId || null,
+          taskTitle: serverSession.sessionTitle || `${coffee.label} Focus`,
+          mode: 'pomodoro',
+          coffeeType: coffee.id,
+          coffeeLabel: coffee.label,
+          durationMinutes: serverSession.durationMinutes || coffee.durationMinutes,
+          startedAt: serverSession.startedAt || new Date().toISOString(),
+          completedAt: serverSession.completedAt || new Date().toISOString(),
+          status: 'completed',
+        })
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [userId])
+
+  const finalizeFocusCompletion = useCallback(async (currentSession) => {
     if (currentSession.completedRecorded || completingRef.current) return
     completingRef.current = true
     const coffee = getCoffeeById(currentSession.coffeeType)
+    let completedSession = null
+    if (currentSession.sessionId && !String(currentSession.sessionId).startsWith('fs-')) {
+      const res = await focusService.completeFocusSession(currentSession.sessionId)
+      if (res.ok && res.data?.session) {
+        completedSession = res.data.session
+      }
+    }
     const payload = {
-      id: currentSession.sessionId || `fs-${Date.now()}`,
+      id: completedSession?.id || currentSession.sessionId || `fs-${Date.now()}`,
       taskId: currentSession.linkedTaskId || null,
       taskTitle: currentSession.sessionTitle || `${coffee.label} Focus`,
       mode: 'pomodoro',
-      coffeeType: currentSession.coffeeType,
+      coffeeType: completedSession?.coffeeRewardType || currentSession.coffeeType,
       coffeeLabel: coffee.label,
-      durationMinutes: Math.round(currentSession.totalDurationSeconds / 60),
-      startedAt: new Date(
-        currentSession.startTimestamp || Date.now()
-      ).toISOString(),
-      completedAt: new Date().toISOString(),
+      durationMinutes:
+        completedSession?.durationMinutes ||
+        Math.round(currentSession.totalDurationSeconds / 60),
+      startedAt:
+        completedSession?.startedAt ||
+        new Date(currentSession.startTimestamp || Date.now()).toISOString(),
+      completedAt: completedSession?.completedAt || new Date().toISOString(),
       status: 'completed',
     }
     setSession((prev) => ({
@@ -171,18 +249,20 @@ export function useFocusTimer({ userId, onSessionCompleted }) {
   const breakRemainingSeconds = computeBreakRemaining(session, now)
 
   const startSession = useCallback(
-    ({ coffeeType, linkedTaskId, sessionTitle, breakDurationMinutes }) => {
+    async ({ coffeeType, linkedTaskId, sessionTitle, breakDurationMinutes }) => {
       completingRef.current = false
       const coffee = getCoffeeById(coffeeType)
       const ts = Date.now()
+      const plannedDurationSeconds = coffee.durationMinutes * 60
+      const cleanTitle = sessionTitle?.trim() || `${coffee.label} focus`
       setNow(ts)
       setSession((prev) => ({
         ...prev,
         sessionId: `fs-${ts}`,
         coffeeType: coffee.id,
         linkedTaskId: linkedTaskId || null,
-        sessionTitle: sessionTitle?.trim() || `${coffee.label} focus`,
-        totalDurationSeconds: coffee.durationMinutes * 60,
+        sessionTitle: cleanTitle,
+        totalDurationSeconds: plannedDurationSeconds,
         breakDurationMinutes: breakDurationMinutes || 5,
         startTimestamp: ts,
         pauseTimestamp: null,
@@ -190,25 +270,43 @@ export function useFocusTimer({ userId, onSessionCompleted }) {
         status: 'running',
         completedRecorded: false,
       }))
+      const isObjectId = linkedTaskId && /^[a-f0-9]{24}$/i.test(String(linkedTaskId))
+      const res = await focusService.startFocusSession({
+        plannedDurationSeconds,
+        taskId: isObjectId ? linkedTaskId : null,
+        sessionTitle: cleanTitle,
+      })
+      if (res.ok && res.data?.session) {
+        setSession((prev) => ({
+          ...prev,
+          sessionId: res.data.session.id,
+        }))
+      }
     },
     []
   )
 
-  const pauseSession = useCallback(() => {
+  const pauseSession = useCallback(async () => {
     const ts = Date.now()
     setNow(ts)
-    setSession((prev) =>
-      prev.status === 'running'
-        ? { ...prev, status: 'paused', pauseTimestamp: ts }
-        : prev
-    )
+    let targetId = null
+    setSession((prev) => {
+      if (prev.status !== 'running') return prev
+      targetId = prev.sessionId
+      return { ...prev, status: 'paused', pauseTimestamp: ts }
+    })
+    if (targetId && !String(targetId).startsWith('fs-')) {
+      await focusService.pauseFocusSession(targetId)
+    }
   }, [])
 
-  const resumeSession = useCallback(() => {
+  const resumeSession = useCallback(async () => {
     const ts = Date.now()
     setNow(ts)
+    let targetId = null
     setSession((prev) => {
       if (prev.status !== 'paused' || !prev.pauseTimestamp) return prev
+      targetId = prev.sessionId
       const pausedDelta = ts - prev.pauseTimestamp
       return {
         ...prev,
@@ -217,6 +315,9 @@ export function useFocusTimer({ userId, onSessionCompleted }) {
         accumulatedPausedMs: (prev.accumulatedPausedMs || 0) + pausedDelta,
       }
     })
+    if (targetId && !String(targetId).startsWith('fs-')) {
+      await focusService.resumeFocusSession(targetId)
+    }
   }, [])
 
   const addFiveMinutes = useCallback(() => {
@@ -226,17 +327,24 @@ export function useFocusTimer({ userId, onSessionCompleted }) {
     }))
   }, [])
 
-  const resetSession = useCallback(() => {
+  const resetSession = useCallback(async () => {
     completingRef.current = false
-    setSession((prev) => ({
-      ...prev,
-      sessionId: null,
-      startTimestamp: null,
-      pauseTimestamp: null,
-      accumulatedPausedMs: 0,
-      status: 'idle',
-      completedRecorded: false,
-    }))
+    let targetId = null
+    setSession((prev) => {
+      targetId = prev.sessionId
+      return {
+        ...prev,
+        sessionId: null,
+        startTimestamp: null,
+        pauseTimestamp: null,
+        accumulatedPausedMs: 0,
+        status: 'idle',
+        completedRecorded: false,
+      }
+    })
+    if (targetId && !String(targetId).startsWith('fs-')) {
+      await focusService.cancelFocusSession(targetId)
+    }
   }, [])
 
   const startBreak = useCallback(() => {

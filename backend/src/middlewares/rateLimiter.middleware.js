@@ -1,4 +1,4 @@
-import { rateLimit } from 'express-rate-limit'
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
 import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
 
@@ -69,7 +69,12 @@ export const changePasswordLimiter = rateLimit({
   max: env.isTest ? 100 : 5,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  keyGenerator: (req) => `${req.user?.id || 'anon'}:${req.ip}`,
+  keyGenerator: (req) => {
+    if (req.user?.id) {
+      return `user:${req.user.id}`
+    }
+    return `ip:${ipKeyGenerator(req.ip || '')}`
+  },
   handler(req, res) {
     logger.warn(
       { requestId: req.id, userId: req.user?.id || null },
@@ -83,4 +88,37 @@ export const changePasswordLimiter = rateLimit({
       requestId: req.id || null,
     })
   },
+})
+
+export const teamInvitationSendLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: env.isTest ? 200 : 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const ipPart = ipKeyGenerator(req.ip || '')
+    if (req.user?.id) {
+      return `invite:${req.user.id}:${req.params?.projectId || 'global'}`
+    }
+    return `invite:${ipPart}`
+  },
+  handler(req, res) {
+    logger.warn(
+      { requestId: req.id, userId: req.user?.id || null },
+      'Team invitation rate limit exceeded'
+    )
+    res.status(429).json({
+      success: false,
+      statusCode: 429,
+      message: 'Too many invitations sent. Please wait before sending more.',
+      errors: [],
+      requestId: req.id || null,
+    })
+  },
+})
+
+export const teamInvitationActionLimiter = createLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Too many invitation requests. Please try again shortly.',
 })

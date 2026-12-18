@@ -1,77 +1,104 @@
-// Temporary frontend diary service with a replaceable API interface.
-// All diary data (moods, journals, stickers) is strictly scoped to the authenticated user's ID.
+import { apiRequest } from './apiClient'
 
-const STORAGE_PREFIX = 'planit_diary_v1'
-
-function getKey(userId, kind) {
-  return `${STORAGE_PREFIX}_${userId}_${kind}`
+export async function fetchDiaryByDate(dateISO) {
+  const res = await apiRequest(`/diary?date=${encodeURIComponent(dateISO)}`)
+  if (!res.ok) {
+    throw new Error(res.message || 'Failed to load diary entry')
+  }
+  return res.data?.entry || null
 }
 
-function readMap(userId, kind) {
+export async function fetchDiaryByMonth(monthStr) {
+  const res = await apiRequest(`/diary?month=${encodeURIComponent(monthStr)}`)
+  if (!res.ok) {
+    throw new Error(res.message || 'Failed to load monthly diary metadata')
+  }
+  return res.data?.entries || []
+}
+
+export async function upsertDiaryEntry(dateISO, payload) {
+  const res = await apiRequest(`/diary/${encodeURIComponent(dateISO)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+  if (!res.ok) {
+    return { ok: false, message: res.message || 'Failed to save diary entry' }
+  }
+  return { ok: true, entry: res.data?.entry || null }
+}
+
+export async function removeDiaryEntry(dateISO) {
+  const res = await apiRequest(`/diary/${encodeURIComponent(dateISO)}`, {
+    method: 'DELETE',
+  })
+  if (!res.ok) {
+    return { ok: false, message: res.message || 'Failed to delete diary entry' }
+  }
+  return { ok: true }
+}
+
+function getCurrentMonthStr() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
+export async function getMoods(_userId, monthStr = getCurrentMonthStr()) {
   try {
-    const raw = localStorage.getItem(getKey(userId, kind))
-    return raw ? JSON.parse(raw) : {}
+    const entries = await fetchDiaryByMonth(monthStr)
+    const map = {}
+    for (const item of entries) {
+      if (item.mood) map[item.entryDate] = item.mood
+    }
+    return map
   } catch {
     return {}
   }
 }
 
-function writeMap(userId, kind, map) {
+export async function saveMood(_userId, dateISO, moodId) {
+  const res = await upsertDiaryEntry(dateISO, { mood: moodId || null })
+  return { ok: res.ok, entry: res.entry }
+}
+
+export async function getJournals(_userId, dateISO) {
+  if (!dateISO) return {}
   try {
-    localStorage.setItem(getKey(userId, kind), JSON.stringify(map))
+    const entry = await fetchDiaryByDate(dateISO)
+    if (!entry || !entry.content) return {}
+    return {
+      [dateISO]: { text: entry.content, updatedAt: entry.updatedAt },
+    }
   } catch {
-    // Ignore storage quota errors
+    return {}
   }
 }
 
-export async function getMoods(userId) {
-  return readMap(userId, 'moods')
+export async function saveJournalEntry(_userId, dateISO, text) {
+  const res = await upsertDiaryEntry(dateISO, { content: text })
+  return { ok: res.ok, entry: res.entry }
 }
 
-export async function saveMood(userId, dateISO, moodId) {
-  const map = readMap(userId, 'moods')
-  if (moodId) {
-    map[dateISO] = moodId
-  } else {
-    delete map[dateISO]
+export async function deleteJournalEntry(_userId, dateISO) {
+  const res = await upsertDiaryEntry(dateISO, { content: '' })
+  return { ok: res.ok, entry: res.entry }
+}
+
+export async function getStickers(_userId, monthStr = getCurrentMonthStr()) {
+  try {
+    const entries = await fetchDiaryByMonth(monthStr)
+    const map = {}
+    for (const item of entries) {
+      if (Array.isArray(item.stickers) && item.stickers.length > 0) {
+        map[item.entryDate] = item.stickers
+      }
+    }
+    return map
+  } catch {
+    return {}
   }
-  writeMap(userId, 'moods', map)
-  return { ok: true, data: map }
 }
 
-export async function getJournals(userId) {
-  return readMap(userId, 'journals')
-}
-
-export async function saveJournalEntry(userId, dateISO, text) {
-  const map = readMap(userId, 'journals')
-  if (text.trim()) {
-    map[dateISO] = { text, updatedAt: new Date().toISOString() }
-  } else {
-    delete map[dateISO]
-  }
-  writeMap(userId, 'journals', map)
-  return { ok: true, data: map }
-}
-
-export async function deleteJournalEntry(userId, dateISO) {
-  const map = readMap(userId, 'journals')
-  delete map[dateISO]
-  writeMap(userId, 'journals', map)
-  return { ok: true, data: map }
-}
-
-export async function getStickers(userId) {
-  return readMap(userId, 'stickers')
-}
-
-export async function saveDateStickers(userId, dateISO, stickerIds) {
-  const map = readMap(userId, 'stickers')
-  if (stickerIds.length > 0) {
-    map[dateISO] = stickerIds
-  } else {
-    delete map[dateISO]
-  }
-  writeMap(userId, 'stickers', map)
-  return { ok: true, data: map }
+export async function saveDateStickers(_userId, dateISO, stickerIds) {
+  const res = await upsertDiaryEntry(dateISO, { stickers: stickerIds })
+  return { ok: res.ok, entry: res.entry }
 }

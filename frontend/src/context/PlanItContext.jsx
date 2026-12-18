@@ -16,18 +16,14 @@ const DEFAULT_USER = {
   memberSince: null,
 }
 import {
-  INITIAL_TASKS,
   INITIAL_WORKSPACES,
-  INITIAL_GOALS,
-  INITIAL_NOTIFICATIONS,
-  INITIAL_FOCUS_SESSIONS,
-  INITIAL_PROJECTS,
-  INITIAL_INVITATIONS,
   DEFAULT_DASHBOARD_PREFS,
   TODAY_ISO,
 } from '../data/demoData'
 import { GARDEN_MILESTONES } from '../config/gardenMilestones'
 import * as taskService from '../services/taskService'
+import * as focusService from '../services/focusService'
+import { getAccessToken } from '../services/apiClient'
 import * as workspaceService from '../services/workspaceService'
 import * as goalService from '../services/goalService'
 import * as notificationService from '../services/notificationService'
@@ -36,6 +32,108 @@ import * as invitationService from '../services/invitationService'
 
 const DASHBOARD_PREFS_KEY = 'planit_dashboard_prefs'
 const PlanItContext = createContext(null)
+
+const VALID_WORKSPACES = ['Personal', 'Work', 'Study', 'Health', 'General']
+
+function toBackendPriority(priority) {
+  const lower = String(priority || 'medium').toLowerCase()
+  if (lower === 'low' || lower === 'high' || lower === 'medium') return lower
+  return 'medium'
+}
+
+function toFrontendPriority(priority) {
+  const lower = String(priority || 'medium').toLowerCase()
+  if (lower === 'low') return 'Low'
+  if (lower === 'high') return 'High'
+  return 'Medium'
+}
+
+function resolveWorkspaceName(workspaceOrId) {
+  if (!workspaceOrId) return 'Personal'
+  const byId = INITIAL_WORKSPACES.find((w) => w.id === workspaceOrId)
+  const candidate = byId ? byId.name : String(workspaceOrId)
+  const match = VALID_WORKSPACES.find(
+    (w) => w.toLowerCase() === candidate.toLowerCase()
+  )
+  return match || 'Personal'
+}
+
+function resolveWorkspaceId(workspaceName) {
+  const match = INITIAL_WORKSPACES.find(
+    (w) => w.name.toLowerCase() === String(workspaceName || '').toLowerCase()
+  )
+  return match ? match.id : 'ws-personal'
+}
+
+function combineLocalDateAndTimeToIso(dueDateStr, dueTimeStr) {
+  if (!dueDateStr) return null
+  const timePart = dueTimeStr && /^\d{2}:\d{2}$/.test(dueTimeStr) ? dueTimeStr : '23:59'
+  const local = new Date(`${dueDateStr}T${timePart}:00`)
+  if (Number.isNaN(local.getTime())) return null
+  return local.toISOString()
+}
+
+function splitIsoToLocalDateAndTime(isoStr) {
+  if (!isoStr) return { dueDate: '', dueTime: '' }
+  const d = new Date(isoStr)
+  if (Number.isNaN(d.getTime())) return { dueDate: '', dueTime: '' }
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const hh = String(d.getHours()).padStart(2, '0')
+  const min = String(d.getMinutes()).padStart(2, '0')
+  return {
+    dueDate: `${yyyy}-${mm}-${dd}`,
+    dueTime: `${hh}:${min}`,
+  }
+}
+
+function mapBackendTaskToFrontend(doc) {
+  const { dueDate, dueTime } = splitIsoToLocalDateAndTime(doc.dueDate)
+  const completed = Boolean(doc.completed ?? doc.status === 'completed')
+  return {
+    id: doc.id,
+    title: doc.title,
+    description: doc.description || '',
+    priority: toFrontendPriority(doc.priority),
+    status: doc.status || (completed ? 'completed' : 'pending'),
+    completed,
+    dueDate,
+    dueTime,
+    workspace: doc.workspace || 'Personal',
+    workspaceId: resolveWorkspaceId(doc.workspace),
+    projectId: null,
+    assigneeId: null,
+    goalId: null,
+    tags: [],
+    estimatedMinutes: 0,
+    actualMinutes: 0,
+    reminder: '',
+    recurrence: 'None',
+    pinned: Boolean(doc.pinned),
+    archived: Boolean(doc.archived),
+    isOverdue: Boolean(doc.isOverdue),
+    isUpcoming: Boolean(doc.isUpcoming),
+    dependsOn: [],
+    createdAt: doc.createdAt ? doc.createdAt.slice(0, 10) : TODAY_ISO,
+    completedAt: doc.completedAt ? doc.completedAt.slice(0, 10) : null,
+    subtasks: [],
+    history: [],
+  }
+}
+
+function mapBackendFocusSession(doc) {
+  return {
+    id: doc.id,
+    coffeeType: doc.coffeeType || 'cappuccino',
+    taskId: doc.linkedTaskId || null,
+    title: doc.sessionTitle || 'Focus session',
+    durationMinutes: doc.plannedMinutes || 25,
+    completedAt: doc.completedAt || doc.startedAt || new Date().toISOString(),
+    date: (doc.completedAt || doc.startedAt || new Date().toISOString()).slice(0, 10),
+    status: doc.status,
+  }
+}
 
 function loadDashboardPrefs() {
   try {
@@ -56,29 +154,52 @@ function loadDashboardPrefs() {
 
 const initialState = {
   user: DEFAULT_USER,
-  tasks: INITIAL_TASKS,
+  tasks: [],
   workspaces: INITIAL_WORKSPACES,
-  goals: INITIAL_GOALS,
-  notifications: INITIAL_NOTIFICATIONS,
-  focusSessions: INITIAL_FOCUS_SESSIONS,
-  projects: INITIAL_PROJECTS,
-  invitations: INITIAL_INVITATIONS,
+  goals: [],
+  notifications: [],
+  focusSessions: [],
+  projects: [],
+  invitations: [],
   dashboardPrefs: loadDashboardPrefs(),
-  selectedDateFilter: null, // optional date filter from top navbar
-  xp: INITIAL_TASKS.filter((t) => !t.projectId && t.completed).length * 10,
-  rewardedTaskIds: INITIAL_TASKS.filter((t) => !t.projectId && t.completed).map(
-    (t) => t.id
-  ),
+  selectedDateFilter: null,
+  xp: 0,
+  rewardedTaskIds: [],
   lastGardenReward: null,
 }
 
 function planItReducer(state, action) {
   switch (action.type) {
+    case 'RESET_USER_DATA': {
+      return {
+        ...initialState,
+        dashboardPrefs: state.dashboardPrefs,
+      }
+    }
+    case 'SET_HYDRATED_DATA': {
+      const tasks = action.payload.tasks || []
+      const focusSessions = action.payload.focusSessions || []
+      const completedTasks = tasks.filter((t) => t.completed)
+      return {
+        ...state,
+        tasks,
+        focusSessions,
+        xp: completedTasks.length * 10,
+        rewardedTaskIds: completedTasks.map((t) => t.id),
+      }
+    }
     case 'UPDATE_USER': {
       return { ...state, user: { ...state.user, ...action.payload } }
     }
     case 'ADD_TASK': {
       return { ...state, tasks: [action.payload, ...state.tasks] }
+    }
+    case 'REPLACE_TASK': {
+      const { tempId, task } = action.payload
+      return {
+        ...state,
+        tasks: state.tasks.map((t) => (t.id === tempId ? task : t)),
+      }
     }
     case 'UPDATE_TASK': {
       return {
@@ -382,11 +503,71 @@ export function getTaskProgress(task) {
 }
 
 export function PlanItProvider({ children }) {
-  const { currentUser } = useAuth()
+  const { currentUser, authStatus } = useAuth()
   const [state, dispatch] = useReducer(planItReducer, initialState)
 
+  const refreshTasks = useCallback(async () => {
+    if (
+      authStatus !== 'authenticated' ||
+      !currentUser?.id ||
+      !getAccessToken()
+    ) {
+      return
+    }
+    const [tasksRes, focusRes] = await Promise.all([
+      taskService.fetchTasks({ limit: 100, archived: 'all' }),
+      focusService.fetchFocusSessions({ limit: 50 }),
+    ])
+    const mappedTasks =
+      tasksRes.ok && Array.isArray(tasksRes.data?.tasks)
+        ? tasksRes.data.tasks.map(mapBackendTaskToFrontend)
+        : []
+    const mappedSessions =
+      focusRes.ok && Array.isArray(focusRes.data?.sessions)
+        ? focusRes.data.sessions.map(mapBackendFocusSession)
+        : []
+    dispatch({
+      type: 'SET_HYDRATED_DATA',
+      payload: { tasks: mappedTasks, focusSessions: mappedSessions },
+    })
+  }, [authStatus, currentUser?.id])
+
   useEffect(() => {
-    if (currentUser) {
+    dispatch({ type: 'RESET_USER_DATA' })
+    if (
+      authStatus !== 'authenticated' ||
+      !currentUser?.id ||
+      !getAccessToken()
+    ) {
+      return
+    }
+    dispatch({ type: 'UPDATE_USER', payload: currentUser })
+    let active = true
+    Promise.all([
+      taskService.fetchTasks({ limit: 100, archived: 'all' }),
+      focusService.fetchFocusSessions({ limit: 50 }),
+    ]).then(([tasksRes, focusRes]) => {
+      if (!active) return
+      const mappedTasks =
+        tasksRes.ok && Array.isArray(tasksRes.data?.tasks)
+          ? tasksRes.data.tasks.map(mapBackendTaskToFrontend)
+          : []
+      const mappedSessions =
+        focusRes.ok && Array.isArray(focusRes.data?.sessions)
+          ? focusRes.data.sessions.map(mapBackendFocusSession)
+          : []
+      dispatch({
+        type: 'SET_HYDRATED_DATA',
+        payload: { tasks: mappedTasks, focusSessions: mappedSessions },
+      })
+    })
+    return () => {
+      active = false
+    }
+  }, [authStatus, currentUser?.id])
+
+  useEffect(() => {
+    if (currentUser?.id) {
       dispatch({ type: 'UPDATE_USER', payload: currentUser })
     }
   }, [currentUser])
@@ -408,46 +589,83 @@ export function PlanItProvider({ children }) {
   }, [])
 
   const addTask = useCallback(async (taskInput) => {
-    const newTask = {
-      id: `task-${Date.now()}`,
+    const dueIso = combineLocalDateAndTimeToIso(
+      taskInput.dueDate || TODAY_ISO,
+      taskInput.dueTime || ''
+    )
+    const payload = {
       title: taskInput.title.trim(),
       description: taskInput.description?.trim() || '',
-      priority: taskInput.priority || 'Medium',
-      status: 'pending',
-      completed: false,
-      dueDate: taskInput.dueDate || TODAY_ISO,
-      dueTime: taskInput.dueTime || '',
-      workspaceId: taskInput.workspaceId || null,
-      projectId: taskInput.projectId || null,
-      assigneeId: taskInput.assigneeId || null,
-      goalId: taskInput.goalId || null,
-      tags: taskInput.tags || [],
-      estimatedMinutes: Number(taskInput.estimatedMinutes) || 0,
-      actualMinutes: 0,
-      reminder: taskInput.reminder || '',
-      recurrence: taskInput.recurrence || 'None',
+      priority: toBackendPriority(taskInput.priority),
+      dueDate: dueIso,
+      workspace: resolveWorkspaceName(taskInput.workspace || taskInput.workspaceId),
       pinned: Boolean(taskInput.pinned),
-      archived: false,
-      dependsOn: taskInput.dependsOn || [],
-      createdAt: TODAY_ISO,
-      completedAt: null,
-      subtasks: taskInput.subtasks || [],
-      history: ['Created just now'],
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     }
-    dispatch({ type: 'ADD_TASK', payload: newTask })
-    await taskService.createTask(newTask)
-    return newTask
+    const res = await taskService.createTask(payload)
+    if (!res.ok || !res.data?.task) {
+      throw new Error(res.message || 'Failed to create task')
+    }
+    const created = mapBackendTaskToFrontend(res.data.task)
+    dispatch({ type: 'ADD_TASK', payload: created })
+    return created
   }, [])
 
   const updateTask = useCallback(async (id, updates) => {
-    dispatch({ type: 'UPDATE_TASK', payload: { id, updates } })
-    await taskService.updateTask(id, updates)
-  }, [])
+    const backendUpdates = {}
+    if (updates.title !== undefined) backendUpdates.title = String(updates.title).trim()
+    if (updates.description !== undefined)
+      backendUpdates.description = String(updates.description).trim()
+    if (updates.priority !== undefined)
+      backendUpdates.priority = toBackendPriority(updates.priority)
+    if (updates.dueDate !== undefined || updates.dueTime !== undefined) {
+      const existing = state.tasks.find((t) => t.id === id)
+      const nextDate = updates.dueDate !== undefined ? updates.dueDate : existing?.dueDate
+      const nextTime = updates.dueTime !== undefined ? updates.dueTime : existing?.dueTime
+      backendUpdates.dueDate = nextDate
+        ? combineLocalDateAndTimeToIso(nextDate, nextTime)
+        : null
+    }
+    if (updates.workspace !== undefined || updates.workspaceId !== undefined) {
+      backendUpdates.workspace = resolveWorkspaceName(
+        updates.workspace || updates.workspaceId
+      )
+    }
+    if (updates.pinned !== undefined) backendUpdates.pinned = Boolean(updates.pinned)
+    if (updates.archived !== undefined)
+      backendUpdates.archived = Boolean(updates.archived)
 
-  const toggleTask = useCallback(async (id) => {
-    dispatch({ type: 'TOGGLE_TASK', payload: id })
-    await taskService.updateTask(id, { toggled: true })
-  }, [])
+    dispatch({ type: 'UPDATE_TASK', payload: { id, updates } })
+    if (Object.keys(backendUpdates).length > 0) {
+      const res = await taskService.updateTask(id, backendUpdates)
+      if (res.ok && res.data?.task) {
+        dispatch({
+          type: 'REPLACE_TASK',
+          payload: { tempId: id, task: mapBackendTaskToFrontend(res.data.task) },
+        })
+      }
+    }
+  }, [state.tasks])
+
+  const toggleTask = useCallback(
+    async (id) => {
+      const existing = state.tasks.find((t) => t.id === id)
+      if (!existing) return
+      const willComplete = !existing.completed
+      dispatch({ type: 'TOGGLE_TASK', payload: id })
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+      const res = willComplete
+        ? await taskService.completeTask(id, tz)
+        : await taskService.reopenTask(id)
+      if (res.ok && res.data?.task) {
+        dispatch({
+          type: 'REPLACE_TASK',
+          payload: { tempId: id, task: mapBackendTaskToFrontend(res.data.task) },
+        })
+      }
+    },
+    [state.tasks]
+  )
 
   const toggleSubtask = useCallback((taskId, subtaskId) => {
     dispatch({ type: 'TOGGLE_SUBTASK', payload: { taskId, subtaskId } })
@@ -455,21 +673,17 @@ export function PlanItProvider({ children }) {
 
   const duplicateTask = useCallback(
     async (task) => {
-      const copy = {
-        ...task,
-        id: `task-${Date.now()}`,
+      return addTask({
         title: `${task.title} (Copy)`,
-        completed: false,
-        status: 'pending',
-        completedAt: null,
-        createdAt: TODAY_ISO,
-        history: ['Duplicated'],
-      }
-      dispatch({ type: 'ADD_TASK', payload: copy })
-      await taskService.createTask(copy)
-      return copy
+        description: task.description,
+        priority: task.priority,
+        dueDate: task.dueDate,
+        dueTime: task.dueTime,
+        workspace: task.workspace || task.workspaceId,
+        pinned: task.pinned,
+      })
     },
-    []
+    [addTask]
   )
 
   const deleteTask = useCallback(async (id) => {
@@ -477,9 +691,24 @@ export function PlanItProvider({ children }) {
     await taskService.deleteTask(id)
   }, [])
 
-  const restoreTask = useCallback((task) => {
-    dispatch({ type: 'RESTORE_TASK', payload: task })
-  }, [])
+  const restoreTask = useCallback(
+    async (task) => {
+      try {
+        await addTask({
+          title: task.title,
+          description: task.description,
+          priority: task.priority,
+          dueDate: task.dueDate,
+          dueTime: task.dueTime,
+          workspace: task.workspace || task.workspaceId,
+          pinned: task.pinned,
+        })
+      } catch {
+        dispatch({ type: 'RESTORE_TASK', payload: task })
+      }
+    },
+    [addTask]
+  )
 
   // Workspace actions
   const addWorkspace = useCallback(async (wsInput) => {
@@ -774,6 +1003,7 @@ export function PlanItProvider({ children }) {
       value={{
         ...state,
         stats,
+        refreshTasks,
         updateUser,
         addTask,
         updateTask,

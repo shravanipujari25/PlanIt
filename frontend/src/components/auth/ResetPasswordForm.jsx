@@ -5,6 +5,7 @@ import { ArrowLeft, AlertCircle } from 'lucide-react'
 import PasswordInput from './PasswordInput'
 import PasswordStrength from './PasswordStrength'
 import AuthButton from './AuthButton'
+import { validateNewPassword } from '../../utils/passwordPolicy'
 
 export default function ResetPasswordForm({ token = '', onSubmit }) {
   const [newPassword, setNewPassword] = useState('')
@@ -15,12 +16,9 @@ export default function ResetPasswordForm({ token = '', onSubmit }) {
 
   const validate = () => {
     const nextErrors = {}
-    if (!newPassword) {
-      nextErrors.newPassword = 'New password is required.'
-    } else if (newPassword.length < 15) {
-      nextErrors.newPassword = 'Passphrase must be at least 15 characters.'
-    } else if (new TextEncoder().encode(newPassword).length > 72) {
-      nextErrors.newPassword = 'Passphrase must not exceed 72 bytes.'
+    const pwError = validateNewPassword(newPassword)
+    if (pwError) {
+      nextErrors.newPassword = pwError
     }
 
     if (!confirmPassword) {

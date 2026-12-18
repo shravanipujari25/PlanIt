@@ -1,7 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useEffect, useState, useCallback } from 'react'
 import { motion } from 'motion/react'
 import { format, startOfWeek, addDays } from 'date-fns'
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, RefreshCw } from 'lucide-react'
 import {
   ResponsiveContainer,
   BarChart,
@@ -16,7 +16,9 @@ import AlarmClockIllustration from '../components/dashboard/AlarmClockIllustrati
 import StatsCards from '../components/dashboard/StatsCards'
 import TodaysTasksSection from '../components/dashboard/TodaysTasksSection'
 import { usePlanIt } from '../context/PlanItContext'
+import { useAuth } from '../context/AuthContext'
 import { TODAY_ISO } from '../data/demoData'
+import * as dashboardService from '../services/dashboardService'
 
 function getGreetingPrefix() {
   const hour = new Date().getHours()
@@ -27,8 +29,26 @@ function getGreetingPrefix() {
 
 export default function DashboardPage() {
   const { user, tasks } = usePlanIt()
-  const firstName = user.fullName.split(' ')[0] || user.fullName
+  const { authStatus } = useAuth()
+  const firstName = user.fullName.split(' ')[0] || user.fullName || 'there'
   const greeting = getGreetingPrefix()
+  const [dashboardError, setDashboardError] = useState('')
+  const [dashboardSummary, setDashboardSummary] = useState(null)
+
+  const loadDashboard = useCallback(async () => {
+    if (authStatus !== 'authenticated' || !user?.id) return
+    setDashboardError('')
+    const res = await dashboardService.fetchDashboard()
+    if (res.ok && res.data) {
+      setDashboardSummary(res.data)
+    } else if (res.status !== 408 && res.status !== 401) {
+      setDashboardError(res.message || 'Could not load dashboard summary.')
+    }
+  }, [authStatus, user?.id])
+
+  useEffect(() => {
+    loadDashboard()
+  }, [loadDashboard, tasks.length])
 
   // Compact Weekly Activity Chart ("Look at you grow!") with yellow highlight for today
   const weeklyData = useMemo(() => {
@@ -69,7 +89,9 @@ export default function DashboardPage() {
                 {greeting}, {firstName}!
               </h1>
               <p className="mt-1.5 text-sm font-semibold text-[#171717]/80 sm:text-base">
-                Ready to turn your to-dos into ta-das?
+                {dashboardSummary
+                  ? `You have ${dashboardSummary.todayCompletedCount} of ${dashboardSummary.todayTotalCount} tasks done today (${dashboardSummary.completionPercentage}% overall).`
+                  : 'Ready to turn your to-dos into ta-das?'}
               </p>
               <button
                 type="button"
@@ -83,6 +105,20 @@ export default function DashboardPage() {
 
             <AlarmClockIllustration />
           </div>
+
+          {dashboardError && (
+            <div className="flex items-center justify-between rounded-2xl border-2 border-[#171717] bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+              <span>{dashboardError}</span>
+              <button
+                type="button"
+                onClick={loadDashboard}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#171717] bg-white px-3 py-1 text-xs font-bold text-[#171717] hover:bg-neutral-100 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Retry
+              </button>
+            </div>
+          )}
 
           {/* Your little wins (4 Compact Performance Cards + Period Filter) */}
           <StatsCards />

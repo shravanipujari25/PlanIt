@@ -2,6 +2,7 @@ import { env } from '../config/env.js'
 import { getMailerTransporter } from '../config/mailer.js'
 import { logger } from '../config/logger.js'
 import { buildPasswordChangedEmail } from '../templates/passwordChanged.template.js'
+import { buildTeamInvitationEmail } from '../templates/teamInvitation.template.js'
 
 function escapeHtml(str = '') {
   return String(str)
@@ -130,5 +131,53 @@ export async function sendPasswordChangedEmail({
       'Password-change notification failed'
     )
     return { delivered: false, reason: 'delivery_failed' }
+  }
+}
+
+export async function sendTeamInvitationEmail({
+  to,
+  inviterName,
+  projectName,
+  inviteUrl,
+}) {
+  const transporter = getMailerTransporter()
+  if (!transporter) {
+    logger.warn('SMTP is not configured; team invitation email could not be sent')
+    return { delivered: false, reason: 'smtp_not_configured' }
+  }
+
+  const { subject, html, text } = buildTeamInvitationEmail({
+    inviterName,
+    projectName,
+    inviteUrl,
+  })
+
+  try {
+    const info = await transporter.sendMail({
+      from: env.EMAIL_FROM,
+      to,
+      subject,
+      html,
+      text,
+    })
+    logger.info(
+      {
+        messageId: info.messageId,
+        acceptedCount: info.accepted?.length || 0,
+      },
+      'Team invitation email sent'
+    )
+    return { delivered: true, messageId: info.messageId }
+  } catch (err) {
+    logger.error(
+      {
+        code: err.code || null,
+        responseCode: err.responseCode || null,
+        command: err.command || null,
+        err: err.message,
+      },
+      'Failed to send team invitation email'
+    )
+    return { delivered: false, reason: 'delivery_failed', code: err.code || null }
   }
 }

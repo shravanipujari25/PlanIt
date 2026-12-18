@@ -1,0 +1,106 @@
+{
+  "name": "PlanIt Team Collaboration (Phase 10)",
+  "version": "1",
+  "variables": {
+    "baseUrl": "http://localhost:5173/api",
+    "userAToken": "",
+    "userBToken": "",
+    "userCToken": "",
+    "projectId": "",
+    "taskId": "",
+    "invitationId": "",
+    "inviteToken": ""
+  },
+  "requests": [
+    {
+      "name": "01. Create Team Project (User A)",
+      "method": "POST",
+      "url": "{{baseUrl}}/teams/projects",
+      "headers": { "Authorization": "Bearer {{userAToken}}", "Content-Type": "application/json" },
+      "body": { "name": "Q1 Team Launch", "description": "Shared sprint", "color": "#2563EB" }
+    },
+    {
+      "name": "02. List My Projects (User A)",
+      "method": "GET",
+      "url": "{{baseUrl}}/teams/projects",
+      "headers": { "Authorization": "Bearer {{userAToken}}" }
+    },
+    {
+      "name": "03. Invite User B by Email (Owner Only)",
+      "method": "POST",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}/invitations",
+      "headers": { "Authorization": "Bearer {{userAToken}}", "Content-Type": "application/json" },
+      "body": { "email": "userb@example.com" }
+    },
+    {
+      "name": "04. Validate Invitation Token",
+      "method": "POST",
+      "url": "{{baseUrl}}/teams/invitations/validate",
+      "headers": { "Content-Type": "application/json" },
+      "body": { "token": "{{inviteToken}}" }
+    },
+    {
+      "name": "05. Accept Invitation (User B)",
+      "method": "POST",
+      "url": "{{baseUrl}}/teams/invitations/accept",
+      "headers": {
+        "Authorization": "Bearer {{userBToken}}",
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest"
+      },
+      "body": { "token": "{{inviteToken}}" }
+    },
+    {
+      "name": "06. Resend Invitation (Owner Only)",
+      "method": "POST",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}/invitations/{{invitationId}}/resend",
+      "headers": { "Authorization": "Bearer {{userAToken}}" }
+    },
+    {
+      "name": "07. Revoke Invitation (Owner Only)",
+      "method": "DELETE",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}/invitations/{{invitationId}}",
+      "headers": { "Authorization": "Bearer {{userAToken}}" }
+    },
+    {
+      "name": "08. Create Team Task",
+      "method": "POST",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}/tasks",
+      "headers": { "Authorization": "Bearer {{userAToken}}", "Content-Type": "application/json" },
+      "body": { "title": "Prepare launch checklist", "priority": "high" }
+    },
+    {
+      "name": "09. Assign Team Task",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}/tasks/{{taskId}}/assign",
+      "headers": { "Authorization": "Bearer {{userAToken}}", "Content-Type": "application/json" },
+      "body": { "assignedTo": "{{userBId}}" }
+    },
+    {
+      "name": "10. Update Team Task Status",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}/tasks/{{taskId}}/status",
+      "headers": { "Authorization": "Bearer {{userBToken}}", "Content-Type": "application/json" },
+      "body": { "status": "completed" }
+    },
+    {
+      "name": "11. Project Stats & Activity",
+      "method": "GET",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}/stats",
+      "headers": { "Authorization": "Bearer {{userBToken}}" }
+    },
+    {
+      "name": "12. Security - Outsider User C Denied (404)",
+      "method": "GET",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}",
+      "headers": { "Authorization": "Bearer {{userCToken}}" }
+    },
+    {
+      "name": "13. Security - Member User B Denied Owner Update (403)",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/teams/projects/{{projectId}}",
+      "headers": { "Authorization": "Bearer {{userBToken}}", "Content-Type": "application/json" },
+      "body": { "name": "Unauthorized Rename" }
+    }
+  ]
+}

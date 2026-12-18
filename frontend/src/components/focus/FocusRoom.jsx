@@ -2,7 +2,6 @@ import { useState, useCallback } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { usePlanIt } from '../../context/PlanItContext'
 import { useToast } from '../../context/ToastContext'
-import { createFocusSession } from '../../services/focusService'
 import { useFocusTimer } from '../../hooks/useFocusTimer'
 import BrewMenu from './BrewMenu'
 import BrewingTimer from './BrewingTimer'
@@ -29,11 +28,6 @@ export default function FocusRoom() {
   const handleSessionCompleted = useCallback(
     async (payload) => {
       addFocusSession(payload)
-      try {
-        await createFocusSession(payload)
-      } catch {
-        // Temporary frontend fallback already persisted in PlanItContext
-      }
       showToast({
         title: `${payload.coffeeLabel} brewed! +1 cup added to your Focus Club.`,
         type: 'success',

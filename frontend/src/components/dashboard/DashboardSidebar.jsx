@@ -7,7 +7,6 @@ import {
   CalendarDays,
   Timer,
   ChartNoAxesCombined,
-  UsersRound,
   Bell,
   UserRound,
   LogOut,
@@ -15,10 +14,12 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   X,
+  Users,
 } from 'lucide-react'
 import Logo from '../Logo'
 import { usePlanIt } from '../../context/PlanItContext'
 import { useAuth } from '../../context/AuthContext'
+import { useNotifications } from '../../context/NotificationContext'
 import { getAvatarById } from '../../constants/avatars'
 import Avatar from '../ui/Avatar'
 import { getFocusStorageKey } from '../../hooks/useFocusTimer'
@@ -46,6 +47,7 @@ export default function DashboardSidebar({
   const navigate = useNavigate()
   const { user, stats } = usePlanIt()
   const { logout } = useAuth()
+  const { unreadCount } = useNotifications()
   const avatar = getAvatarById(user.avatarId)
   const [focusActive, setFocusActive] = useState(() => readIsFocusActive(user.id))
 
@@ -70,7 +72,7 @@ export default function DashboardSidebar({
     { label: 'Calendar', to: '/calendar', icon: CalendarDays },
     { label: 'Focus Room', to: '/focus', icon: Timer },
     { label: 'Analytics', to: '/analytics', icon: ChartNoAxesCombined },
-    { label: 'Team Projects', to: '/projects', icon: UsersRound },
+    { label: 'Team Projects', to: '/projects', icon: Users },
   ]
 
   const renderContent = (isMobile = false) => {
@@ -193,27 +195,26 @@ export default function DashboardSidebar({
               </p>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                onCloseMobile?.()
-                onOpenNotifications?.()
-              }}
+            <Link
+              to="/notifications"
+              onClick={onCloseMobile}
               title={isCollapsed ? 'Notifications' : undefined}
-              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold text-[#525252] transition hover:bg-[#F5F5F0] hover:text-[#171717] cursor-pointer ${
-                isCollapsed ? 'justify-center px-2' : ''
-              }`}
+              className={`relative flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition ${
+                location.pathname === '/notifications' || location.pathname === '/inbox'
+                  ? 'bg-[#2563EB]/10 text-[#2563EB]'
+                  : 'text-[#525252] hover:bg-[#F5F5F0] hover:text-[#171717]'
+              } ${isCollapsed ? 'justify-center px-2' : ''}`}
             >
               <span className="flex items-center gap-3">
                 <Bell className="h-4 w-4 shrink-0" />
                 {!isCollapsed && <span>Notifications</span>}
               </span>
-              {!isCollapsed && stats.unreadNotificationsCount > 0 && (
+              {!isCollapsed && unreadCount > 0 && (
                 <span className="rounded-full bg-[#2563EB] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                  {stats.unreadNotificationsCount}
+                  {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
-            </button>
+            </Link>
 
             <Link
               to="/profile"

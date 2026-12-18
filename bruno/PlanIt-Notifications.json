@@ -1,0 +1,104 @@
+{
+  "name": "PlanIt Notifications (Phase 10)",
+  "version": "1",
+  "variables": {
+    "baseUrl": "http://localhost:5173/api",
+    "accessToken": "",
+    "notificationId": "",
+    "secondUserAccessToken": ""
+  },
+  "requests": [
+    {
+      "name": "01. Get All Notifications",
+      "method": "GET",
+      "url": "{{baseUrl}}/notifications?page=1&limit=20",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "02. Get Unread Notifications",
+      "method": "GET",
+      "url": "{{baseUrl}}/notifications?status=unread",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "03. Filter By Category (Tasks)",
+      "method": "GET",
+      "url": "{{baseUrl}}/notifications?category=tasks",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "04. Get Unread Count",
+      "method": "GET",
+      "url": "{{baseUrl}}/notifications/unread-count",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "05. Mark Notification As Read",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/notifications/{{notificationId}}/read",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "06. Mark Notification As Unread",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/notifications/{{notificationId}}/unread",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "07. Mark All As Read",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/notifications/read-all",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "08. Delete Single Notification",
+      "method": "DELETE",
+      "url": "{{baseUrl}}/notifications/{{notificationId}}",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "09. Clear Read Notifications",
+      "method": "DELETE",
+      "url": "{{baseUrl}}/notifications",
+      "headers": { "Authorization": "Bearer {{accessToken}}", "Content-Type": "application/json" },
+      "body": { "scope": "read" }
+    },
+    {
+      "name": "10. Clear All Notifications",
+      "method": "DELETE",
+      "url": "{{baseUrl}}/notifications",
+      "headers": { "Authorization": "Bearer {{accessToken}}", "Content-Type": "application/json" },
+      "body": { "scope": "all" }
+    },
+    {
+      "name": "11. Get Preferences",
+      "method": "GET",
+      "url": "{{baseUrl}}/notifications/preferences",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "12. Update Preferences",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/notifications/preferences",
+      "headers": { "Authorization": "Bearer {{accessToken}}", "Content-Type": "application/json" },
+      "body": { "taskReminders": true, "focusNotifications": true }
+    },
+    {
+      "name": "13. Security - Invalid Notification ID (400)",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/notifications/not-an-objectid/read",
+      "headers": { "Authorization": "Bearer {{accessToken}}" }
+    },
+    {
+      "name": "14. Security - Unauthenticated Access (401)",
+      "method": "GET",
+      "url": "{{baseUrl}}/notifications"
+    },
+    {
+      "name": "15. Security - Cross-User Notification Access (404)",
+      "method": "PATCH",
+      "url": "{{baseUrl}}/notifications/{{notificationId}}/read",
+      "headers": { "Authorization": "Bearer {{secondUserAccessToken}}" }
+    }
+  ]
+}

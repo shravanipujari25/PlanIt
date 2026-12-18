@@ -4,6 +4,11 @@ import { logger } from './config/logger.js'
 import { connectDB, closeDB } from './config/db.js'
 import { verifyMailerConnection } from './config/mailer.js'
 import { createApp } from './app.js'
+import {
+  startReminderScheduler,
+  stopReminderScheduler,
+} from './jobs/reminder.job.js'
+import { closeAllNotificationStreams } from './config/realtime.js'
 
 let httpServer = null
 let viteInstance = null
@@ -15,6 +20,9 @@ async function shutdown(signal, exitCode = 0) {
   logger.info({ signal }, 'Shutting down PlanIt server gracefully...')
 
   try {
+    stopReminderScheduler()
+    closeAllNotificationStreams()
+
     if (viteInstance) {
       await viteInstance.close()
       logger.info('Vite development middleware closed')
@@ -52,6 +60,7 @@ async function startServer() {
     // Connect to MongoDB before accepting any HTTP traffic
     await connectDB()
     await verifyMailerConnection()
+    startReminderScheduler()
 
     httpServer = http.createServer()
     const { app, viteServer } = await createApp({ httpServer })

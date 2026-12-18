@@ -8,6 +8,7 @@ import App from './App.jsx'
 import { ThemeProvider } from './context/ThemeContext.jsx'
 import { ToastProvider } from './context/ToastContext.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
+import { NotificationProvider } from './context/NotificationContext.jsx'
 import { PlanItProvider } from './context/PlanItContext.jsx'
 import { TimerProvider } from './context/TimerContext.jsx'
 
@@ -17,13 +18,15 @@ createRoot(document.getElementById('root')).render(
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
-            <PlanItProvider>
-              <TimerProvider>
-                <MotionConfig reducedMotion="user">
-                  <App />
-                </MotionConfig>
-              </TimerProvider>
-            </PlanItProvider>
+            <NotificationProvider>
+              <PlanItProvider>
+                <TimerProvider>
+                  <MotionConfig reducedMotion="user">
+                    <App />
+                  </MotionConfig>
+                </TimerProvider>
+              </PlanItProvider>
+            </NotificationProvider>
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>

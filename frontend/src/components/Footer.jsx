@@ -1,6 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import Logo from './Logo'
 
 export default function Footer() {
   const currentYear = new Date().getFullYear()
@@ -48,13 +47,10 @@ export default function Footer() {
       </motion.div>
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col justify-between gap-10 border-b border-neutral-800 pb-12 md:flex-row md:items-start">
-          {/* Brand & Description */}
+        <div className="flex flex-col justify-between gap-10 border-b border-neutral-800 pb-12 md:flex-row md:items-center">
+          {/* Description */}
           <div className="max-w-sm">
-            <Link to="/" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-              <Logo size="md" textClassName="text-xl font-extrabold text-white" />
-            </Link>
-            <p className="mt-4 text-sm leading-relaxed text-neutral-400">
+            <p className="text-sm leading-relaxed text-neutral-400">
               Your cheerful personal productivity sidekick. Plan your day,
               focus deeply, and turn small steps into big wins.
             </p>

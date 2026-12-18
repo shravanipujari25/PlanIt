@@ -53,6 +53,7 @@ refreshSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })
 
 // Compound index for active session verification and bulk user session revocation
 refreshSessionSchema.index({ userId: 1, revokedAt: 1 })
+refreshSessionSchema.index({ userId: 1, sessionId: 1, revokedAt: 1 })
 
 // Compound index for revoking an entire token family upon refresh-token reuse detection
 refreshSessionSchema.index({ tokenFamilyId: 1, revokedAt: 1 })

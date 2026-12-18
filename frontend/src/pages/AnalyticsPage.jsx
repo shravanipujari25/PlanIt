@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect } from 'react'
-import { Sparkles } from 'lucide-react'
+import { useState, useMemo, useEffect, useCallback } from 'react'
+import { Sparkles, RefreshCw } from 'lucide-react'
 import AppLayout from '../layouts/AppLayout'
 import { usePlanIt } from '../context/PlanItContext'
 import {
@@ -10,6 +10,7 @@ import {
 import { getUnlockedMilestones } from '../config/gardenMilestones'
 import { BOTANICAL_ACHIEVEMENTS } from '../config/achievementConfig'
 import * as gardenService from '../services/gardenService'
+import * as analyticsService from '../services/analyticsService'
 import AnalyticsHeader from '../components/analytics/AnalyticsHeader'
 import ProductivityStats from '../components/analytics/ProductivityStats'
 import ProductivityGarden from '../components/analytics/ProductivityGarden'
@@ -99,23 +100,55 @@ export default function AnalyticsPage() {
     personalTasks.filter((t) => t.completed).length
   )
 
-  useEffect(() => {
-    let mounted = true
-    gardenService
-      .syncGardenProgress(user.id, {
-        lifetimeCompleted: lifetimeTaskSeedCount,
-        longestStreak,
-        totalFocusMinutes,
-      })
-      .then((res) => {
-        if (mounted && res.ok) {
-          setGardenState(res.data)
-        }
-      })
-    return () => {
-      mounted = false
+  const [analyticsData, setAnalyticsData] = useState(null)
+  const [analyticsError, setAnalyticsError] = useState('')
+
+  const loadAnalyticsAndGarden = useCallback(async () => {
+    if (!user?.id) return
+    setAnalyticsError('')
+    const [analyticsRes, gardenRes] = await Promise.all([
+      analyticsService.fetchAnalytics({
+        range,
+        start: customStart || undefined,
+        end: customEnd || undefined,
+      }),
+      gardenService.fetchGarden(),
+    ])
+
+    if (analyticsRes.ok && analyticsRes.data) {
+      setAnalyticsData(analyticsRes.data)
+    } else {
+      setAnalyticsError(analyticsRes.message || 'Could not load analytics.')
     }
-  }, [user.id, lifetimeTaskSeedCount, longestStreak, totalFocusMinutes])
+
+    if (gardenRes.ok && gardenRes.data) {
+      const g = gardenRes.data
+      const unlockedMap = {}
+      for (const plant of g.unlockedPlants || []) {
+        unlockedMap[plant.key] = plant.unlockedAt
+      }
+      setGardenState({
+        lifetimeCompleted: g.lifetimeStats?.completedTasks ?? lifetimeTaskSeedCount,
+        unlockedMilestones: unlockedMap,
+        unlockedAchievements: unlockedMap,
+      })
+    }
+  }, [user?.id, range, customStart, customEnd, lifetimeTaskSeedCount])
+
+  useEffect(() => {
+    loadAnalyticsAndGarden()
+  }, [loadAnalyticsAndGarden, tasks.length])
+
+  const effectiveCompletedCount =
+    analyticsData?.taskMetrics?.completedTasks ?? rangedCompleted.length
+  const effectiveCompletionRate =
+    analyticsData?.taskMetrics?.completionRate ?? completionRate
+  const effectiveFocusMinutes =
+    analyticsData?.focusMetrics?.totalFocusMinutes ?? rangedFocusMinutes
+  const effectiveCurrentStreak =
+    analyticsData?.streakMetrics?.currentStreak ?? currentStreak
+  const effectiveLongestStreak =
+    analyticsData?.streakMetrics?.longestStreak ?? longestStreak
 
   const lifetimeCompleted = gardenState.lifetimeCompleted
   const unlockedMilestonesCount = getUnlockedMilestones(lifetimeCompleted).length
@@ -124,7 +157,7 @@ export default function AnalyticsPage() {
       ach.type === 'tasks'
         ? lifetimeCompleted
         : ach.type === 'streak'
-        ? longestStreak
+        ? effectiveLongestStreak
         : totalFocusMinutes
     return val >= ach.target || Boolean(gardenState.unlockedAchievements[ach.id])
   }).length
@@ -145,13 +178,27 @@ export default function AnalyticsPage() {
           onOpenWrapped={() => setWrappedOpen(true)}
         />
 
+        {analyticsError && (
+          <div className="flex items-center justify-between rounded-2xl border-2 border-[#171717] bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+            <span>{analyticsError}</span>
+            <button
+              type="button"
+              onClick={loadAnalyticsAndGarden}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#171717] bg-white px-3 py-1 text-xs font-bold text-[#171717] hover:bg-neutral-100 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* 2. Four Compact Productivity Statistics */}
         <ProductivityStats
-          completedCount={rangedCompleted.length}
+          completedCount={effectiveCompletedCount}
           prevCompletedCount={prevCompletedCount}
-          completionRate={completionRate}
-          totalFocusMinutes={rangedFocusMinutes}
-          currentStreak={currentStreak}
+          completionRate={effectiveCompletionRate}
+          totalFocusMinutes={effectiveFocusMinutes}
+          currentStreak={effectiveCurrentStreak}
         />
 
         {/* 3 & 4. Large Interactive Productivity Garden + Next Milestone */}

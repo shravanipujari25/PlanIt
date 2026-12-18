@@ -6,6 +6,12 @@ import AuthInput from './AuthInput'
 import PasswordInput from './PasswordInput'
 import PasswordStrength from './PasswordStrength'
 import AuthButton from './AuthButton'
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_BYTES,
+  getUtf8ByteLength,
+  validateNewPassword,
+} from '../../utils/passwordPolicy'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -22,8 +28,8 @@ export default function RegisterForm({ onSubmit, onValidityChange, onSuccess }) 
       nameValid: fullName.trim().length >= 2,
       emailValid: EMAIL_REGEX.test(email.trim()),
       passwordValid:
-        password.length >= 15 &&
-        new TextEncoder().encode(password).length <= 72,
+        password.length >= PASSWORD_MIN_LENGTH &&
+        getUtf8ByteLength(password) <= PASSWORD_MAX_BYTES,
     })
   }, [fullName, email, password, onValidityChange])
 
@@ -41,12 +47,9 @@ export default function RegisterForm({ onSubmit, onValidityChange, onSuccess }) 
       nextErrors.email = 'Please enter a valid email address.'
     }
 
-    if (!password) {
-      nextErrors.password = 'Password is required.'
-    } else if (password.length < 15) {
-      nextErrors.password = 'Passphrase must be at least 15 characters.'
-    } else if (new TextEncoder().encode(password).length > 72) {
-      nextErrors.password = 'Passphrase must not exceed 72 bytes.'
+    const passwordError = validateNewPassword(password)
+    if (passwordError) {
+      nextErrors.password = passwordError
     }
 
     setErrors(nextErrors)

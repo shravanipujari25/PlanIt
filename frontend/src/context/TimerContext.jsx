@@ -6,7 +6,21 @@ import {
   useCallback,
   useRef,
 } from 'react'
-import { createFocusSession } from '../services/focusService'
+import { startFocusSession } from '../services/focusService'
+
+const VALID_PRESETS_SECONDS = [900, 1500, 3000]
+
+async function persistFocusSession(session) {
+  const seconds = (session.durationMinutes || 25) * 60
+  if (!VALID_PRESETS_SECONDS.includes(seconds)) return null
+  const isObjectId =
+    session.taskId && /^[a-f0-9]{24}$/i.test(String(session.taskId))
+  return startFocusSession({
+    plannedDurationSeconds: seconds,
+    taskId: isObjectId ? session.taskId : null,
+    sessionTitle: session.taskTitle || 'Focus Session',
+  })
+}
 
 const TIMER_STORAGE_KEY = 'planit_timer_state'
 
@@ -138,7 +152,7 @@ export function TimerProvider({ children }) {
           completedAt: new Date().toISOString(),
         }
         setSessions((prev) => [session, ...prev])
-        await createFocusSession(session)
+        await persistFocusSession(session)
         return session
       }
       return null
@@ -166,7 +180,7 @@ export function TimerProvider({ children }) {
         setAccumulatedMs(0)
         if (phase === 'focus') {
           setSessions((prev) => [session, ...prev])
-          void createFocusSession(session)
+          void persistFocusSession(session)
         }
       })
     }

@@ -101,7 +101,7 @@ npm test
 | Method | Endpoint | Protection | Description |
 |---|---|---|---|
 | `GET` | `/api/health` | Public | Returns app status, DB connection state, uptime, timestamp (HTTP 503 if DB down) |
-| `POST` | `/api/auth/register` | Rate-limited (5/hr) | Validates `fullName`, `email`, `password` (15–72 bytes), hashes with bcrypt |
+| `POST` | `/api/auth/register` | Rate-limited (5/hr) | Validates `fullName`, `email`, `password` (8 chars – 72 UTF-8 bytes), hashes with bcrypt |
 | `POST` | `/api/auth/login` | IP + account brute-force limit | Verifies password, creates `RefreshSession`, sets `HttpOnly` cookie, returns `accessToken` |
 | `POST` | `/api/auth/refresh` | CSRF + Rate-limited (30/15m) | Atomically rotates refresh token, detects reuse, issues new `accessToken` |
 | `POST` | `/api/auth/logout` | CSRF | Revokes session family in MongoDB and clears refresh cookie |
@@ -113,7 +113,24 @@ npm test
 | `PATCH` | `/api/users/me/avatar` | `Bearer` JWT + DB session | Selects one of the 12 allowed PlanIt character `avatarId`s |
 | `PATCH` | `/api/users/me/password` | `Bearer` JWT + CSRF + 5/15m limit | Verifies `currentPassword`, updates password, revokes all sessions, sends security email |
 
-## 6. Security & Indexing Summary
+## 6. Personal Productivity Endpoints (Phases 4–9)
+
+Every resource below is **strictly private and owned by `req.user.id`** (`userId` is immutable and never accepted from client payloads; cross-user lookups return `404`).
+
+| Feature | Endpoints | Notes |
+|---|---|---|
+| **Tasks** | `GET /api/tasks`, `POST /api/tasks`, `GET /api/tasks/:id`, `PATCH /api/tasks/:id`, `PATCH /api/tasks/:id/complete`, `PATCH /api/tasks/:id/reopen`, `DELETE /api/tasks/:id` | Search, status/priority/workspace filtering, pagination, atomic complete/reopen, activity & achievement hooks |
+| **Dashboard** | `GET /api/dashboard?timezone=...` | MongoDB `$facet` summary: totals, completion %, overdue/upcoming counts, today's tasks |
+| **Calendar** | `GET /api/calendar?start=...&end=...`, `POST /api/calendar/events`, `PATCH /api/calendar/events/:id`, `DELETE /api/calendar/events/:id` | Combines personal calendar events & task deadlines in a date range |
+| **Diary** | `GET /api/diary?date=...` / `?month=...`, `PUT /api/diary/:date`, `DELETE /api/diary/:date` | Private daily notes, mood (`amazing\|good\|okay\|tired\|low`), and stickers (content never logged) |
+| **Focus Room** | `POST /api/focus/sessions`, `GET /api/focus/sessions/active`, `PATCH /api/focus/sessions/:id/pause\|resume\|complete\|cancel`, `GET /api/focus/sessions`, `GET /api/focus/collection` | Server-timestamped 15/25/50m coffee timers, premature-completion guard, auto-reconciliation |
+| **Analytics & Garden** | `GET /api/analytics?range=...`, `GET /api/garden`, `GET /api/achievements` | Task/focus aggregations, streak calculation, botanical milestones & unlocked achievements |
+| **Notifications** | `GET /api/notifications`, `GET /api/notifications/unread-count`, `GET /api/notifications/stream`, `PATCH /api/notifications/:id/read\|unread`, `PATCH /api/notifications/read-all`, `DELETE /api/notifications/:id`, `DELETE /api/notifications`, `GET/PATCH /api/notifications/preferences` | Ownership-scoped notifications, SSE live stream, deduplicated `uniqueEventKey`, and 60s reminder scheduler (requires running backend process) |
+
+Postman collection: `postman/PlanIt-Complete-API.postman_collection.json`.
+Bruno collections: `bruno/PlanIt-Team-Collaboration.json`, `bruno/PlanIt-Notifications.json`.
+
+## 7. Security & Indexing Summary
 
 - **JWT & Session Lifecycle**: Short-lived access tokens (`15m`, HS256, stored in frontend memory only) + rotating 7-day refresh tokens (SHA-256 hashed in `RefreshSession`, `HttpOnly`, `SameSite=Strict`, `path=/api/auth`) with 30-day absolute lifetime and reuse detection that revokes the entire token family.
 - **Database Indexes**:

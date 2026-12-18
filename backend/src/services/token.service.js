@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import mongoose from 'mongoose'
 import jwt from 'jsonwebtoken'
 import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
@@ -97,6 +98,7 @@ export async function createSessionTokens(userId) {
 
 export async function rotateRefreshToken(rawRefreshToken) {
   if (!rawRefreshToken) {
+    logger.debug({ authCode: 'REFRESH_COOKIE_MISSING' }, 'Refresh token missing')
     throw new ApiError(401, 'Refresh token is required')
   }
 
@@ -104,6 +106,7 @@ export async function rotateRefreshToken(rawRefreshToken) {
   try {
     decoded = verifyRefreshTokenJwt(rawRefreshToken)
   } catch {
+    logger.debug({ authCode: 'REFRESH_TOKEN_INVALID' }, 'Refresh JWT invalid')
     throw new ApiError(401, 'Invalid or expired refresh token')
   }
 
@@ -118,70 +121,186 @@ export async function rotateRefreshToken(rawRefreshToken) {
   })
   const nextHash = hashToken(nextRefreshToken)
 
-  // Atomic conditional update prevents concurrent double-consumption
-  const consumed = await RefreshSession.findOneAndUpdate(
-    {
-      tokenHash: presentedHash,
-      revokedAt: null,
-      expiresAt: { $gt: now },
-      absoluteExpiresAt: { $gt: now },
-    },
-    {
-      $set: {
-        revokedAt: now,
-        replacedByTokenHash: nextHash,
-        lastUsedAt: now,
-      },
-    },
-    { new: false }
-  )
+  let rotatedResult = null
+  let reuseDetectedFor = null
 
-  if (!consumed) {
-    // Check whether this token was already consumed/revoked (reuse detection)
-    const existing = await RefreshSession.findOne({ tokenHash: presentedHash })
-    if (existing) {
-      await RefreshSession.updateMany(
-        { tokenFamilyId: existing.tokenFamilyId, revokedAt: null },
-        { $set: { revokedAt: now } }
+  const dbSession = await mongoose.startSession()
+  try {
+    await dbSession.withTransaction(async () => {
+      const consumed = await RefreshSession.findOneAndUpdate(
+        {
+          tokenHash: presentedHash,
+          revokedAt: null,
+          expiresAt: { $gt: now },
+          absoluteExpiresAt: { $gt: now },
+        },
+        {
+          $set: {
+            revokedAt: now,
+            replacedByTokenHash: nextHash,
+            lastUsedAt: now,
+          },
+        },
+        { new: false, session: dbSession }
       )
-      logger.warn(
-        { userId: String(existing.userId), sessionId: existing.sessionId },
-        'Refresh token reuse detected; revoked entire token family'
+
+      if (!consumed) {
+        const existing = await RefreshSession.findOne({
+          tokenHash: presentedHash,
+        }).session(dbSession)
+
+        if (existing) {
+          await RefreshSession.updateMany(
+            { tokenFamilyId: existing.tokenFamilyId, revokedAt: null },
+            { $set: { revokedAt: now } },
+            { session: dbSession }
+          )
+          reuseDetectedFor = {
+            userId: String(existing.userId),
+            sessionId: existing.sessionId,
+          }
+        }
+        return
+      }
+
+      const nextExpiresAt = new Date(
+        Math.min(
+          now.getTime() + REFRESH_TTL_MS,
+          consumed.absoluteExpiresAt.getTime()
+        )
       )
+
+      await RefreshSession.create(
+        [
+          {
+            userId: consumed.userId,
+            sessionId: consumed.sessionId,
+            tokenHash: nextHash,
+            tokenFamilyId: consumed.tokenFamilyId,
+            expiresAt: nextExpiresAt,
+            absoluteExpiresAt: consumed.absoluteExpiresAt,
+            lastUsedAt: now,
+          },
+        ],
+        { session: dbSession }
+      )
+
+      rotatedResult = {
+        userId: consumed.userId,
+        sessionId: consumed.sessionId,
+      }
+    })
+  } catch (err) {
+    // Fallback for standalone MongoDB without replica set: insert replacement before revoking old
+    if (/Transaction numbers are only allowed|replica set/i.test(err.message)) {
+      const existingActive = await RefreshSession.findOne({
+        tokenHash: presentedHash,
+        revokedAt: null,
+        expiresAt: { $gt: now },
+        absoluteExpiresAt: { $gt: now },
+      }).lean()
+
+      if (!existingActive) {
+        const existing = await RefreshSession.findOne({
+          tokenHash: presentedHash,
+        }).lean()
+        if (existing) {
+          await RefreshSession.updateMany(
+            { tokenFamilyId: existing.tokenFamilyId, revokedAt: null },
+            { $set: { revokedAt: now } }
+          )
+          logger.warn(
+            {
+              authCode: 'REFRESH_TOKEN_REUSE_DETECTED',
+              userId: String(existing.userId),
+              sessionId: existing.sessionId,
+            },
+            'Refresh token reuse detected; revoked entire token family'
+          )
+        }
+        throw new ApiError(401, 'Session expired or revoked. Please sign in again.')
+      }
+
+      const nextExpiresAt = new Date(
+        Math.min(
+          now.getTime() + REFRESH_TTL_MS,
+          new Date(existingActive.absoluteExpiresAt).getTime()
+        )
+      )
+
+      // Create replacement first so requireAuth always sees an active session during rotation
+      const replacementDoc = await RefreshSession.create({
+        userId: existingActive.userId,
+        sessionId: existingActive.sessionId,
+        tokenHash: nextHash,
+        tokenFamilyId: existingActive.tokenFamilyId,
+        expiresAt: nextExpiresAt,
+        absoluteExpiresAt: existingActive.absoluteExpiresAt,
+        lastUsedAt: now,
+      })
+
+      const consumed = await RefreshSession.findOneAndUpdate(
+        {
+          _id: existingActive._id,
+          tokenHash: presentedHash,
+          revokedAt: null,
+        },
+        {
+          $set: {
+            revokedAt: now,
+            replacedByTokenHash: nextHash,
+            lastUsedAt: now,
+          },
+        },
+        { new: false }
+      )
+
+      if (!consumed) {
+        // Concurrent request won; remove orphaned replacement
+        await RefreshSession.deleteOne({ _id: replacementDoc._id }).catch(() => {})
+        throw new ApiError(401, 'Session expired or revoked. Please sign in again.')
+      }
+
+      rotatedResult = {
+        userId: consumed.userId,
+        sessionId: consumed.sessionId,
+      }
+    } else {
+      throw err
     }
+  } finally {
+    await dbSession.endSession()
+  }
+
+  if (reuseDetectedFor) {
+    logger.warn(
+      {
+        authCode: 'REFRESH_TOKEN_REUSE_DETECTED',
+        ...reuseDetectedFor,
+      },
+      'Refresh token reuse detected; revoked entire token family'
+    )
     throw new ApiError(401, 'Session expired or revoked. Please sign in again.')
   }
 
-  const nextExpiresAt = new Date(
-    Math.min(
-      now.getTime() + REFRESH_TTL_MS,
-      consumed.absoluteExpiresAt.getTime()
-    )
-  )
-
-  await RefreshSession.create({
-    userId: consumed.userId,
-    sessionId: consumed.sessionId,
-    tokenHash: nextHash,
-    tokenFamilyId: consumed.tokenFamilyId,
-    expiresAt: nextExpiresAt,
-    absoluteExpiresAt: consumed.absoluteExpiresAt,
-    lastUsedAt: now,
-  })
+  if (!rotatedResult) {
+    logger.debug({ authCode: 'SESSION_EXPIRED' }, 'Refresh session not found or expired')
+    throw new ApiError(401, 'Session expired or revoked. Please sign in again.')
+  }
 
   const accessToken = signAccessToken({
-    userId: consumed.userId,
-    sessionId: consumed.sessionId,
+    userId: rotatedResult.userId,
+    sessionId: rotatedResult.sessionId,
   })
 
   logger.info(
-    { userId: String(consumed.userId), sessionId: consumed.sessionId },
+    { userId: String(rotatedResult.userId), sessionId: rotatedResult.sessionId },
     'Refresh token rotated'
   )
 
   return {
-    userId: consumed.userId,
-    sessionId: consumed.sessionId,
+    userId: rotatedResult.userId,
+    sessionId: rotatedResult.sessionId,
     accessToken,
     refreshToken: nextRefreshToken,
   }

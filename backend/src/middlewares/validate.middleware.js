@@ -37,3 +37,31 @@ export function validateBody(schema) {
     return next()
   }
 }
+
+export function validateQuery(schema) {
+  return (req, _res, next) => {
+    if (containsDangerousKeys(req.query)) {
+      return next(
+        new ApiError(400, 'Invalid characters or operators in query parameters')
+      )
+    }
+
+    const result = schema.safeParse(req.query)
+    if (!result.success) {
+      return next(result.error)
+    }
+
+    req.validatedQuery = result.data
+    return next()
+  }
+}
+
+export function validateParamId(paramName, schema) {
+  return (req, _res, next) => {
+    const result = schema.safeParse(req.params[paramName])
+    if (!result.success) {
+      return next(result.error)
+    }
+    return next()
+  }
+}

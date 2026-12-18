@@ -29,7 +29,7 @@ export default function LoginPage() {
     if (res?.ok) {
       showToast({ title: 'Welcome back to PlanIt!', type: 'success' })
       const from = location.state?.from?.pathname || '/dashboard'
-      setTimeout(() => navigate(from, { replace: true }), 350)
+      navigate(from, { replace: true })
     }
     return res
   }
