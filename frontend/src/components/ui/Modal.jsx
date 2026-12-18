@@ -43,7 +43,7 @@ export default function Modal({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
           aria-labelledby={title ? 'modal-title' : undefined}
@@ -66,7 +66,7 @@ export default function Modal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={`relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl border border-[#E5E7EB] bg-white shadow-[0_32px_80px_-20px_rgba(15,23,42,0.28)] outline-none dark:border-slate-800 dark:bg-slate-900 ${maxWidth}`}
+            className={`relative z-10 flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-3xl border border-[#E5E7EB] bg-white shadow-[0_32px_80px_-20px_rgba(15,23,42,0.28)] outline-none dark:border-slate-800 dark:bg-slate-900 ${maxWidth}`}
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-4 border-b border-[#E5E7EB] px-6 py-5 dark:border-slate-800">

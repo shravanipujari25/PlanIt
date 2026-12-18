@@ -15,11 +15,16 @@ export default function CharacterSelectionModal({
 
   useEffect(() => {
     if (!isOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const handleEsc = (e) => {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', handleEsc)
-    return () => window.removeEventListener('keydown', handleEsc)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', handleEsc)
+    }
   }, [isOpen, onClose])
 
   if (!isOpen) return null
@@ -37,7 +42,7 @@ export default function CharacterSelectionModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 14 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[32px] border-3 border-[#171717] bg-[#FFFEF5] shadow-[0_10px_0_#171717]"
+          className="relative flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[28px] sm:rounded-[32px] border-3 border-[#171717] bg-[#FFFEF5] shadow-[0_10px_0_#171717]"
         >
           {/* Header */}
           <div className="flex shrink-0 items-start justify-between gap-4 border-b-2 border-[#E5E2D4] px-6 py-5">

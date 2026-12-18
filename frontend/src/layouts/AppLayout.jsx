@@ -88,8 +88,8 @@ export default function AppLayout({ children }) {
           onOpenNotifications={() => setNotificationsOpen(true)}
         />
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-[1320px]">
+        <main className="min-w-0 flex-1 px-3 py-5 sm:px-6 sm:py-6 lg:px-8">
+          <div className="mx-auto max-w-[1320px] min-w-0">
             {typeof children === 'function'
               ? children({
                   openCreateTask,

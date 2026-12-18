@@ -66,7 +66,12 @@ export default function DashboardNavbar({ onOpenMobileMenu }) {
   const [profileOpen, setProfileOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [bellRingKey, setBellRingKey] = useState(0)
-  const [dropdownPos, setDropdownPos] = useState({ top: 64, right: 16 })
+  const [dropdownStyle, setDropdownStyle] = useState({
+    top: 64,
+    right: 12,
+    left: 12,
+    maxHeight: '75dvh',
+  })
 
   const profileRef = useRef(null)
   const bellBtnRef = useRef(null)
@@ -94,11 +99,31 @@ export default function DashboardNavbar({ onOpenMobileMenu }) {
     if (!bellBtnRef.current) return
     const rect = bellBtnRef.current.getBoundingClientRect()
     const viewportW = window.innerWidth
-    const rightOffset = Math.max(12, viewportW - rect.right)
-    setDropdownPos({
-      top: rect.bottom + 10,
-      right: rightOffset,
-    })
+    const viewportH = window.innerHeight
+    const top = Math.min(rect.bottom + 10, Math.max(16, viewportH - 180))
+    const maxHeight = `${Math.max(220, viewportH - top - 16)}px`
+
+    if (viewportW < 640) {
+      // Full-width inset on mobile so left/right edges never clip
+      setDropdownStyle({
+        top,
+        left: 12,
+        right: 12,
+        width: 'auto',
+        maxHeight,
+      })
+    } else {
+      const dropdownW = 360
+      const desiredRight = Math.max(16, viewportW - rect.right)
+      const clampedRight = Math.min(desiredRight, Math.max(16, viewportW - dropdownW - 16))
+      setDropdownStyle({
+        top,
+        left: 'auto',
+        right: clampedRight,
+        width: `${dropdownW}px`,
+        maxHeight,
+      })
+    }
   }, [])
 
   useEffect(() => {
@@ -279,13 +304,19 @@ export default function DashboardNavbar({ onOpenMobileMenu }) {
                 transition={{ duration: 0.16 }}
                 style={{
                   position: 'fixed',
-                  top: `${dropdownPos.top}px`,
-                  right: `${dropdownPos.right}px`,
+                  top: `${dropdownStyle.top}px`,
+                  left:
+                    dropdownStyle.left === 'auto'
+                      ? 'auto'
+                      : `${dropdownStyle.left}px`,
+                  right: `${dropdownStyle.right}px`,
+                  width: dropdownStyle.width,
+                  maxHeight: dropdownStyle.maxHeight,
                 }}
-                className="z-50 w-[min(92vw,360px)] overflow-hidden rounded-[24px] border-2 border-[#171717] bg-white shadow-[0_7px_0_#171717]"
+                className="z-50 flex flex-col overflow-hidden rounded-[24px] border-2 border-[#171717] bg-white shadow-[0_7px_0_#171717]"
               >
                 {/* Dropdown Header */}
-                <div className="flex items-center justify-between border-b-2 border-[#171717] bg-[#FFFEF5] px-4 py-3">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#171717] bg-[#FFFEF5] px-4 py-3">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-black text-[#171717]">
                       Notifications
@@ -309,7 +340,7 @@ export default function DashboardNavbar({ onOpenMobileMenu }) {
                 </div>
 
                 {/* Latest 5 Notifications */}
-                <div className="max-h-80 overflow-y-auto divide-y divide-neutral-100">
+                <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-neutral-100">
                   {latestFive.length === 0 ? (
                     <div className="px-5 py-8 text-center">
                       <Bell className="mx-auto h-7 w-7 text-[#2563EB]" />
@@ -339,15 +370,15 @@ export default function DashboardNavbar({ onOpenMobileMenu }) {
                             <Icon className="h-3.5 w-3.5" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <p className="truncate text-xs font-extrabold text-[#171717]">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="break-words text-xs font-extrabold text-[#171717]">
                                 {item.title}
                               </p>
                               {!item.isRead && (
-                                <span className="h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
+                                <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
                               )}
                             </div>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] font-medium text-neutral-600">
+                            <p className="mt-0.5 line-clamp-2 break-words text-[11px] font-medium text-neutral-600">
                               {item.message}
                             </p>
                             <p className="mt-1 text-[10px] font-bold text-neutral-400">
@@ -361,7 +392,7 @@ export default function DashboardNavbar({ onOpenMobileMenu }) {
                 </div>
 
                 {/* Footer */}
-                <div className="border-t-2 border-[#171717] bg-[#FFFEF5] px-4 py-2.5">
+                <div className="shrink-0 border-t-2 border-[#171717] bg-[#FFFEF5] px-4 py-2.5">
                   <button
                     type="button"
                     onClick={() => {

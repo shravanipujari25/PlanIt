@@ -283,15 +283,15 @@ export default function Notifications() {
                               <Icon className="h-4 w-4" />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-start gap-2">
                                 {!item.isRead && (
-                                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
+                                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
                                 )}
-                                <p className="text-sm font-extrabold text-[#171717]">
+                                <p className="break-words text-sm font-extrabold text-[#171717]">
                                   {item.title}
                                 </p>
                               </div>
-                              <p className="mt-0.5 text-xs font-medium text-neutral-600">
+                              <p className="mt-0.5 break-words text-xs font-medium text-neutral-600">
                                 {item.message}
                               </p>
                               <p className="mt-1.5 text-[11px] font-bold text-neutral-400">
@@ -300,13 +300,14 @@ export default function Notifications() {
                             </div>
                           </button>
 
-                          <div className="relative">
+                          <div className="relative shrink-0">
                             <button
                               type="button"
+                              aria-label="Notification actions"
                               onClick={() =>
                                 setOpenMenuId(openMenuId === item.id ? null : item.id)
                               }
-                              className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-100 cursor-pointer"
+                              className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 cursor-pointer"
                             >
                               <MoreVertical className="h-4 w-4" />
                             </button>
@@ -355,7 +356,7 @@ export default function Notifications() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md rounded-[28px] border-2 border-[#171717] bg-[#FFFEF5] p-6 shadow-[0_8px_0_#171717] space-y-4"
+              className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] border-2 border-[#171717] bg-[#FFFEF5] p-5 sm:p-6 shadow-[0_8px_0_#171717] space-y-4"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-black text-[#171717]">

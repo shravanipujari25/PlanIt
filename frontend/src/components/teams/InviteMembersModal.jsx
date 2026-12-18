@@ -97,7 +97,7 @@ export default function InviteMembersModal({ open, onClose, project, onUpdated }
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            className="w-full max-w-lg rounded-[28px] border-2 border-[#171717] bg-[#FFFEF5] p-6 shadow-[0_8px_0_#171717]"
+            className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[28px] border-2 border-[#171717] bg-[#FFFEF5] p-5 sm:p-6 shadow-[0_8px_0_#171717]"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -181,8 +181,8 @@ export default function InviteMembersModal({ open, onClose, project, onUpdated }
                       key={inv.id}
                       className="flex items-center justify-between gap-2 rounded-2xl border border-neutral-200 bg-white px-3.5 py-2.5"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-[#171717]">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-all text-sm font-bold text-[#171717]">
                           {inv.invitedEmail}
                         </p>
                         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-500">

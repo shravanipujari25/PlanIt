@@ -99,8 +99,8 @@ export default function TeamProjectsPage() {
         </span>
       </div>
 
-      <h3 className="mt-4 text-lg font-black text-[#171717]">{proj.name}</h3>
-      <p className="mt-1 line-clamp-2 text-xs font-medium text-neutral-600 min-h-[2rem]">
+      <h3 className="mt-4 break-words text-lg font-black text-[#171717]">{proj.name}</h3>
+      <p className="mt-1 line-clamp-2 break-words text-xs font-medium text-neutral-600 min-h-[2rem]">
         {proj.description || 'No description provided.'}
       </p>
 
@@ -250,7 +250,7 @@ export default function TeamProjectsPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="w-full max-w-md rounded-[28px] border-2 border-[#171717] bg-[#FFFEF5] p-6 shadow-[0_8px_0_#171717] space-y-4"
+              className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] border-2 border-[#171717] bg-[#FFFEF5] p-5 sm:p-6 shadow-[0_8px_0_#171717] space-y-4"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-black text-[#171717]">Create Team Project</h2>

@@ -424,7 +424,7 @@ export default function TeamProjectWorkspacePage() {
                                 className="rounded-2xl border-2 border-[#171717] bg-white p-3.5 shadow-[0_3px_0_#171717] space-y-2.5"
                               >
                                 <div className="flex items-start justify-between gap-2">
-                                  <p className="text-sm font-extrabold text-[#171717]">
+                                  <p className="min-w-0 break-words text-sm font-extrabold text-[#171717]">
                                     {t.title}
                                   </p>
                                   {canManage && (
