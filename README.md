@@ -14,12 +14,20 @@
 
 **PlanIt** is a modern personal productivity and task management application designed to turn daily planning from a chore into an engaging, calm, and rewarding habit. Combining clean task workflows with an illustrated open-diary calendar, a coffee-brewing Focus Room, and an interactive Productivity Garden, PlanIt helps users organize their day, protect their focus, and track meaningful progress—while keeping all personal data strictly private per user account.
 
+
+## Live Demo
+
+**Live Application:** [Launch PlanIt](https://planit-c0yl.onrender.com)
+
+**GitHub Repository:** [Source Code](https://github.com/shravanipujari25/PlanIt)
+
+**Hosting Platform:** Render
 ---
 
 ## 2. Key Features
 
 ### Personal Productivity (Core Application)
-- **Authentication & Account Recovery**: User registration, sign-in, sign-out, silent session restoration, forgot-password email links, password reset, and authenticated password changes.
+- **Authentication & Account Recovery**: User registration, sign-in, sign-out, silent session restoration, forgot-password emails, password reset, and authenticated password changes with Nodemailer and Brevo email integration.
 - **Personal Task Management**: Create, edit, delete, complete, reopen, pin, archive, search, filter (status/priority/workspace/overdue/today), and sort personal tasks across List, Table, Kanban, and Timeline views.
 - **Personal Dashboard**: Real-time summary metrics (`$facet` aggregation), completion percentage, weekly activity chart, and Today's Tasks checklist.
 - **Open-Diary Calendar & Seasonal Themes**: 12 unique monthly diary themes, monthly/weekly/daily planning, personal calendar events, mood tracking (`amazing | good | okay | tired | low`), stickers, and private daily journal entries.
@@ -31,7 +39,7 @@
 
 ### Team Collaboration (Portfolio Feature — `feature/team-collaboration` Branch)
 - **Isolated Team Workspaces**: Separate `TeamProject`, `TeamMember`, `TeamInvitation`, `TeamTask`, and `TeamActivity` collections—never exposing personal tasks, diaries, focus sessions, or personal analytics to teammates.
-- **Email Invitations**: Cryptographically random 32-byte tokens (stored as SHA-256 hashes with 48-hour expiry), branded Nodemailer invitations, resend/revoke controls, and explicit authenticated acceptance.
+-- **Email Invitations**: Cryptographically random 32-byte tokens (stored as SHA-256 hashes with 48-hour expiry), branded email invitations via Nodemailer or Brevo, resend/revoke controls, and explicit authenticated acceptance.
 - **Role-Based Project Board**: Shared Kanban board (`todo`, `in_progress`, `completed`), member assignment, project statistics, and activity feed with strict owner/creator/assignee permissions.
 
 ---
@@ -41,15 +49,17 @@
 | Layer | Technologies (Verified from `package.json`) |
 |---|---|
 | **Frontend** | React 19, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Motion (`motion`), Lucide React, React Router DOM 7, Recharts 3, `@dnd-kit/*`, `date-fns`, `canvas-confetti`, Plus Jakarta Sans |
-| **Backend** | Node.js (ESM), Express 5, Mongoose 9, MongoDB Atlas, `jsonwebtoken`, `bcrypt`, Zod 4, Nodemailer 10, Pino + `pino-http`, Helmet 9, `express-rate-limit` 8, `cookie-parser` |
+| **Backend** | Node.js (ESM), Express 5, Mongoose 9, MongoDB Atlas, `jsonwebtoken`, `bcrypt`, Zod 4, Nodemailer 10, Brevo Transactional Email REST API, Pino + `pino-http`, Helmet 9, `express-rate-limit` 8, `cookie-parser` |
+| **Deployment** | Render, MongoDB Atlas, GitHub |
 
 ---
 
 ## 4. System Architecture
 
-PlanIt runs on a **single HTTP server and single origin (`http://localhost:5173`)**:
-- **Development (`npm run dev`)**: Express owns the HTTP server on port `5173`, registers all `/api/*` routes first, and mounts Vite in `middlewareMode` with HMR WebSocket attached to the same server.
-- **Production (`npm run build` + `npm start`)**: React compiles into `frontend/dist`, and Express serves static hashed assets (`maxAge: 1y, immutable`) plus `index.html` (`Cache-Control: no-store`) for React Router SPA routes.
+PlanIt runs on a **single HTTP server and single origin**:
+
+- **Development:** http://localhost:5173
+- **Production:** https://planit-c0yl.onrender.com- 
 - **Authentication Lifecycle**: Login issues a short-lived HS256 JWT access token (held in frontend memory only) and a rotating 7-day `HttpOnly; SameSite=Strict; path=/api/auth` refresh cookie stored as a SHA-256 hash in `RefreshSession`. Refresh rotation executes inside a MongoDB transaction.
 
 ```mermaid
@@ -57,8 +67,8 @@ flowchart LR
   Browser["React SPA (Memory JWT + HttpOnly Cookie)"] -->|"HTTPS / HTTP :5173 (/api/*)"| Express["Express 5 Single Server"]
   Express -->|"Auth, Validation, Rate Limit, Ownership"| Services["Modular MVC Services"]
   Services -->|"Mongoose ODM & Transactions"| Atlas["MongoDB Atlas"]
-  Services -->|"SMTP TLS"| Mailer["Nodemailer (Reset & Invites)"]
-  Services -->|"SSE /api/notifications/stream"| Browser
+  Services -->|"SMTP TLS (Development)"| Mailer["Nodemailer"]
+  Services -->|"HTTPS REST API (Production)"| Brevo["Brevo Transactional Email"]  Services -->|"SSE /api/notifications/stream"| Browser
   Express -->|"Vite Middleware (Dev) / frontend/dist (Prod)"| Browser
 ```
 
@@ -113,13 +123,13 @@ PlanIt/
 ## 6. Installation and Setup
 
 ### Prerequisites
-- Node.js `v20+` and `npm`
+- Node.js `v22.12+` and `npm`
 - A MongoDB Atlas cluster (with your current IP added to **Network Access → IP Access List**)
 
 ### Steps
 1. **Clone the repository**:
    ```bash
-   git clone <https://github.com/shravanipujari25/PlanIt.git>
+   git clone https://github.com/shravanipujari25/PlanIt.git
    cd PlanIt
    ```
 2. **Install dependencies**:
@@ -128,7 +138,7 @@ PlanIt/
    npm --prefix frontend install
    ```
 3. **Configure environment variables**:
-   - Copy `backend/.env.example` to `backend/.env` and fill in your MongoDB Atlas URI, strong 64+ character `ACCESS_TOKEN_SECRET` / `REFRESH_TOKEN_SECRET`, and optional SMTP credentials.
+   - Copy `backend/.env.example` to `backend/.env` and configure MongoDB Atlas, JWT secrets, and email credentials (Gmail SMTP for development or Brevo API for production).
 4. **Synchronize MongoDB indexes** (recommended):
    ```bash
    npm run indexes:sync
@@ -187,7 +197,7 @@ To enable email functionality:
 6. Configure the following variables in `backend/.env`:
 
 ```env
-SMTP_HOST=smtp.gmail.com
+EMAIL_PROVIDER=smtp , SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=your-email@gmail.com
 SMTP_PASS=your-generated-app-password
@@ -198,7 +208,28 @@ EMAIL_FROM="PlanIt <your-email@gmail.com>"
 
 **Note:** Use a Google App Password, not your regular Gmail password. Never commit actual SMTP credentials to GitHub.
 
-SMTP configuration is required for email-based features. Other core productivity features can operate without SMTP configuration.
+Email-based features require either Gmail SMTP for local development or Brevo Transactional Email API for production.
+
+### Brevo Email API Configuration (Production)
+
+PlanIt uses Brevo's HTTPS REST API for transactional email delivery on Render.
+
+1. Create a Brevo account at https://www.brevo.com/.
+2. Add and verify a sender email.
+3. Generate an API key with Transactional Email permissions set to All.
+4. Configure the following environment variables:
+
+```env
+EMAIL_PROVIDER=brevo
+BREVO_API_KEY=your-brevo-api-key
+BREVO_SENDER_EMAIL=your-verified-email
+BREVO_SENDER_NAME=PlanIt
+APP_URL=https://planit-c0yl.onrender.com
+```
+
+5. Save the environment variables and redeploy.
+
+Never commit actual API keys or credentials to GitHub.
 ---
 
 ## 8. Authentication and User Data Privacy
@@ -317,5 +348,4 @@ Place captured screenshots inside [`docs/screenshots/`](docs/screenshots/) for r
 ## 13. Author
 
 **Shravani Pujari**  
-Computer Science Engineering  
-Project developed as part of an internship assignment.
+Designed and developed PlanIt..
