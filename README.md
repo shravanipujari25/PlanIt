@@ -161,9 +161,13 @@ Configure these in `backend/.env` (never commit `.env` to Git):
 | `REFRESH_TOKEN_EXPIRY` | No | `7d` | Refresh token lifetime |
 | `BCRYPT_SALT_ROUNDS` | No | `12` | bcrypt work factor |
 | `PASSWORD_RESET_EXPIRY_MINUTES` | No | `15` | Password reset token TTL |
-| `SMTP_HOST` / `SMTP_PORT` | No | `smtp.gmail.com` / `587` | Nodemailer SMTP host & port |
-| `SMTP_USER` / `SMTP_PASS` | No | `<email>` / `<app-password>` | SMTP credentials for password reset & invites |
-| `EMAIL_FROM` | No | `"PlanIt <no-reply@planit.local>"` | Sender header |
+| `EMAIL_PROVIDER` | No | `smtp` (dev) / `brevo` (prod) | Email transport (`smtp` for local Nodemailer, `brevo` for Render HTTPS API) |
+| `BREVO_API_KEY` | Prod (`brevo`) | `<brevo-api-key>` | Brevo Transactional Email REST API key |
+| `BREVO_SENDER_EMAIL` | Prod (`brevo`) | `no-reply@yourdomain.com` | Verified sender email in Brevo |
+| `BREVO_SENDER_NAME` | No | `PlanIt` | Sender display name for Brevo emails |
+| `SMTP_HOST` / `SMTP_PORT` | Local (`smtp`) | `smtp.gmail.com` / `587` | Nodemailer SMTP host & port (local dev) |
+| `SMTP_USER` / `SMTP_PASS` | Local (`smtp`) | `<email>` / `<app-password>` | SMTP credentials for local development |
+| `EMAIL_FROM` | No | `"PlanIt <no-reply@planit.local>"` | Sender header for SMTP |
 | `LOG_LEVEL` | No | `info` / `debug` | Pino logging level |
 | `TRUST_PROXY` | No | `false` | Set `true` behind a single reverse proxy hop |
 

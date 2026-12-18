@@ -16,6 +16,8 @@ const REDACT_PATHS = [
   '*.token',
   '*.resetUrl',
   '*.SMTP_PASS',
+  '*.BREVO_API_KEY',
+  '*.apiKey',
   '*.MONGODB_URI',
   '*.ACCESS_TOKEN_SECRET',
   '*.REFRESH_TOKEN_SECRET',

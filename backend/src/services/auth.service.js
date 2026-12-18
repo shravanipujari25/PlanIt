@@ -168,7 +168,7 @@ export async function requestPasswordReset(email) {
   const lastRequested = resetCooldownMap.get(normalizedEmail)
 
   if (lastRequested && now - lastRequested < RESET_COOLDOWN_MS) {
-    logger.debug('Password reset skipped due to 60s per-account cooldown')
+    logger.info('Password reset skipped due to 60s per-account cooldown')
     return { delivered: false, cooldown: true }
   }
   resetCooldownMap.set(normalizedEmail, now)
@@ -177,7 +177,7 @@ export async function requestPasswordReset(email) {
   if (!user) {
     // Perform a tiny constant-ish work step to reduce timing discrepancies
     hashToken(crypto.randomBytes(32).toString('hex'))
-    logger.debug('Password reset requested for non-registered account')
+    logger.info('Password reset requested for non-registered account')
     return { delivered: false }
   }
 
@@ -211,11 +211,16 @@ export async function requestPasswordReset(email) {
   })
 
   logger.info(
-    { userId: String(user._id), delivered: mailResult.delivered },
+    {
+      userId: String(user._id),
+      provider: env.EMAIL_PROVIDER,
+      delivered: mailResult.delivered,
+      reason: mailResult.reason || null,
+    },
     'Password reset requested'
   )
 
-  if (!env.smtpConfigured) {
+  if (!env.emailConfigured) {
     throw new ApiError(
       503,
       'Password reset email delivery is not configured on this server.'

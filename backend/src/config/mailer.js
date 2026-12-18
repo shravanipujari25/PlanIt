@@ -32,6 +32,20 @@ export function getMailerTransporter() {
 }
 
 export async function verifyMailerConnection() {
+  if (env.EMAIL_PROVIDER === 'brevo') {
+    if (!env.brevoConfigured) {
+      logger.warn(
+        'EMAIL_PROVIDER is set to brevo, but BREVO_API_KEY or BREVO_SENDER_EMAIL is missing'
+      )
+      return { ok: false, reason: 'brevo_not_configured' }
+    }
+    logger.info(
+      { provider: 'brevo', senderEmail: env.BREVO_SENDER_EMAIL },
+      'Brevo transactional email REST API configured (skipping SMTP check)'
+    )
+    return { ok: true, provider: 'brevo' }
+  }
+
   const client = getMailerTransporter()
   if (!client) {
     logger.warn('SMTP is not configured; password reset emails will not be sent')

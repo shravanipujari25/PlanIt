@@ -27,8 +27,9 @@ if (!isProd) {
   }
 }
 
-if (!process.env.APP_URL && process.env.CLIENT_URL) {
-  process.env.APP_URL = process.env.CLIENT_URL
+if (!process.env.APP_URL) {
+  process.env.APP_URL =
+    process.env.CLIENT_URL || process.env.RENDER_EXTERNAL_URL || undefined
 }
 
 const envSchema = z.object({
@@ -46,6 +47,29 @@ const envSchema = z.object({
   REFRESH_TOKEN_EXPIRY: z.string().default('7d'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
   PASSWORD_RESET_EXPIRY_MINUTES: z.coerce.number().int().min(5).max(60).default(15),
+  EMAIL_PROVIDER: z
+    .string()
+    .optional()
+    .transform((v) => {
+      const normalized = (v || '').replace(/^["']|["']$/g, '').trim().toLowerCase()
+      return normalized || (isProd ? 'brevo' : 'smtp')
+    })
+    .pipe(z.enum(['smtp', 'brevo'])),
+  BREVO_API_KEY: z
+    .string()
+    .optional()
+    .default('')
+    .transform((v) => v.replace(/^["']|["']$/g, '').trim()),
+  BREVO_SENDER_EMAIL: z
+    .string()
+    .optional()
+    .default('')
+    .transform((v) => v.replace(/^["']|["']$/g, '').trim()),
+  BREVO_SENDER_NAME: z
+    .string()
+    .optional()
+    .default('PlanIt')
+    .transform((v) => v.replace(/^["']|["']$/g, '').trim() || 'PlanIt'),
   SMTP_HOST: z.string().optional().default(''),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   SMTP_USER: z
@@ -92,4 +116,15 @@ export const env = {
   smtpConfigured: Boolean(
     parsed.data.SMTP_HOST && parsed.data.SMTP_USER && parsed.data.SMTP_PASS
   ),
+  brevoConfigured: Boolean(
+    parsed.data.BREVO_API_KEY && parsed.data.BREVO_SENDER_EMAIL
+  ),
+  emailConfigured:
+    parsed.data.EMAIL_PROVIDER === 'brevo'
+      ? Boolean(parsed.data.BREVO_API_KEY && parsed.data.BREVO_SENDER_EMAIL)
+      : Boolean(
+          parsed.data.SMTP_HOST &&
+            parsed.data.SMTP_USER &&
+            parsed.data.SMTP_PASS
+        ),
 }

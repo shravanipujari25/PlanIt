@@ -4,6 +4,9 @@ import { logger } from '../config/logger.js'
 import { buildPasswordChangedEmail } from '../templates/passwordChanged.template.js'
 import { buildTeamInvitationEmail } from '../templates/teamInvitation.template.js'
 
+const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email'
+const EMAIL_REQUEST_TIMEOUT_MS = 15000
+
 function escapeHtml(str = '') {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -31,15 +34,142 @@ function wrapPlanItEmail({ heading, bodyHtml }) {
   </div>`
 }
 
-export async function sendPasswordResetEmail({ to, fullName, resetUrl }) {
+export async function sendViaBrevo({ to, subject, html, text, contextLabel }) {
+  if (!env.brevoConfigured) {
+    logger.warn(
+      { contextLabel },
+      'Brevo is not configured; email could not be delivered'
+    )
+    return { delivered: false, reason: 'brevo_not_configured' }
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), EMAIL_REQUEST_TIMEOUT_MS)
+
+  logger.info(
+    {
+      provider: 'brevo',
+      contextLabel,
+      senderEmail: env.BREVO_SENDER_EMAIL,
+    },
+    'Dispatching email via Brevo HTTPS REST API'
+  )
+
+  try {
+    const response = await fetch(BREVO_API_URL, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': env.BREVO_API_KEY,
+      },
+      body: JSON.stringify({
+        sender: {
+          name: env.BREVO_SENDER_NAME || 'PlanIt',
+          email: env.BREVO_SENDER_EMAIL,
+        },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+      signal: controller.signal,
+    })
+
+    const data = await response.json().catch(() => null)
+    if (!response.ok) {
+      logger.error(
+        {
+          provider: 'brevo',
+          contextLabel,
+          httpStatus: response.status,
+          code: data?.code || null,
+          err: data?.message || 'Brevo API error',
+        },
+        'Failed to deliver email via Brevo'
+      )
+      return {
+        delivered: false,
+        reason: 'delivery_failed',
+        code: data?.code || response.status,
+      }
+    }
+
+    logger.info(
+      {
+        provider: 'brevo',
+        contextLabel,
+        httpStatus: response.status,
+        messageId: data?.messageId || null,
+      },
+      'Email sent via Brevo'
+    )
+    return { delivered: true, messageId: data?.messageId || null }
+  } catch (err) {
+    logger.error(
+      {
+        provider: 'brevo',
+        contextLabel,
+        code: err?.name === 'AbortError' ? 'ETIMEDOUT' : err?.code || null,
+        err: err?.message || 'Brevo request failed',
+      },
+      'Brevo email request error'
+    )
+    return { delivered: false, reason: 'delivery_failed' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function dispatchEmail({ to, subject, html, text, contextLabel }) {
+  if (env.EMAIL_PROVIDER === 'brevo') {
+    return sendViaBrevo({ to, subject, html, text, contextLabel })
+  }
+
   const transporter = getMailerTransporter()
   if (!transporter) {
     logger.warn(
-      'SMTP is not configured; password reset email could not be delivered'
+      { contextLabel },
+      'SMTP is not configured; email could not be delivered'
     )
     return { delivered: false, reason: 'smtp_not_configured' }
   }
 
+  try {
+    const info = await transporter.sendMail({
+      from: env.EMAIL_FROM,
+      to,
+      subject,
+      html,
+      text,
+    })
+    logger.info(
+      {
+        provider: 'smtp',
+        contextLabel,
+        messageId: info.messageId,
+        acceptedCount: info.accepted?.length || 0,
+      },
+      'Email sent via SMTP'
+    )
+    return { delivered: true, messageId: info.messageId }
+  } catch (err) {
+    logger.error(
+      {
+        provider: 'smtp',
+        contextLabel,
+        code: err.code || null,
+        responseCode: err.responseCode || null,
+        command: err.command || null,
+        err: err.message,
+      },
+      'Failed to send email via SMTP'
+    )
+    return { delivered: false, reason: 'delivery_failed', code: err.code || null }
+  }
+}
+
+export async function sendPasswordResetEmail({ to, fullName, resetUrl }) {
   const safeName = escapeHtml(fullName || 'there')
   const safeUrl = escapeHtml(resetUrl)
   const expiryMins = env.PASSWORD_RESET_EXPIRY_MINUTES
@@ -58,35 +188,13 @@ export async function sendPasswordResetEmail({ to, fullName, resetUrl }) {
 
   const text = `Hi ${fullName || 'there'},\n\nReset your PlanIt password using the link below (valid for ${expiryMins} minutes):\n${resetUrl}\n\nIf you did not request this, ignore this message.`
 
-  try {
-    const info = await transporter.sendMail({
-      from: env.EMAIL_FROM,
-      to,
-      subject: 'Reset your PlanIt password',
-      html,
-      text,
-    })
-    logger.info(
-      {
-        messageId: info.messageId,
-        acceptedCount: info.accepted?.length || 0,
-        rejectedCount: info.rejected?.length || 0,
-      },
-      'Password reset email sent'
-    )
-    return { delivered: true, messageId: info.messageId }
-  } catch (err) {
-    logger.error(
-      {
-        code: err.code || null,
-        responseCode: err.responseCode || null,
-        command: err.command || null,
-        err: err.message,
-      },
-      'Failed to send password reset email'
-    )
-    return { delivered: false, reason: 'delivery_failed', code: err.code || null }
-  }
+  return dispatchEmail({
+    to,
+    subject: 'Reset your PlanIt password',
+    html,
+    text,
+    contextLabel: 'password_reset',
+  })
 }
 
 export async function sendPasswordChangedEmail({
@@ -94,12 +202,6 @@ export async function sendPasswordChangedEmail({
   fullName,
   changedAt = new Date(),
 }) {
-  const transporter = getMailerTransporter()
-  if (!transporter) {
-    logger.warn('SMTP not configured; password-change notification skipped')
-    return { delivered: false, reason: 'smtp_not_configured' }
-  }
-
   const firstName = (fullName || 'there').trim().split(/\s+/)[0]
   const forgotPasswordUrl = `${env.APP_URL.replace(/\/+$/, '')}/forgot-password`
   const { subject, html, text } = buildPasswordChangedEmail({
@@ -108,30 +210,13 @@ export async function sendPasswordChangedEmail({
     forgotPasswordUrl,
   })
 
-  try {
-    const info = await transporter.sendMail({
-      from: env.EMAIL_FROM,
-      to,
-      subject,
-      html,
-      text,
-    })
-    logger.info(
-      { messageId: info.messageId },
-      'Password-change notification sent'
-    )
-    return { delivered: true, messageId: info.messageId }
-  } catch (err) {
-    logger.error(
-      {
-        code: err.code || null,
-        responseCode: err.responseCode || null,
-        err: err.message,
-      },
-      'Password-change notification failed'
-    )
-    return { delivered: false, reason: 'delivery_failed' }
-  }
+  return dispatchEmail({
+    to,
+    subject,
+    html,
+    text,
+    contextLabel: 'password_changed',
+  })
 }
 
 export async function sendTeamInvitationEmail({
@@ -140,44 +225,17 @@ export async function sendTeamInvitationEmail({
   projectName,
   inviteUrl,
 }) {
-  const transporter = getMailerTransporter()
-  if (!transporter) {
-    logger.warn('SMTP is not configured; team invitation email could not be sent')
-    return { delivered: false, reason: 'smtp_not_configured' }
-  }
-
   const { subject, html, text } = buildTeamInvitationEmail({
     inviterName,
     projectName,
     inviteUrl,
   })
 
-  try {
-    const info = await transporter.sendMail({
-      from: env.EMAIL_FROM,
-      to,
-      subject,
-      html,
-      text,
-    })
-    logger.info(
-      {
-        messageId: info.messageId,
-        acceptedCount: info.accepted?.length || 0,
-      },
-      'Team invitation email sent'
-    )
-    return { delivered: true, messageId: info.messageId }
-  } catch (err) {
-    logger.error(
-      {
-        code: err.code || null,
-        responseCode: err.responseCode || null,
-        command: err.command || null,
-        err: err.message,
-      },
-      'Failed to send team invitation email'
-    )
-    return { delivered: false, reason: 'delivery_failed', code: err.code || null }
-  }
+  return dispatchEmail({
+    to,
+    subject,
+    html,
+    text,
+    contextLabel: 'team_invitation',
+  })
 }
