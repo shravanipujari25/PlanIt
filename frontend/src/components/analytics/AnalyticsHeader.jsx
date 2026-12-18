@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { Calendar, Sparkles } from 'lucide-react'
+import { Calendar } from 'lucide-react'
 
 const RANGES = [
   { id: 'week', label: 'This week' },
@@ -69,7 +69,6 @@ export default function AnalyticsHeader({
   customEnd,
   onChangeCustomStart,
   onChangeCustomEnd,
-  onOpenWrapped,
 }) {
   return (
     <div className="space-y-4">
@@ -99,15 +98,6 @@ export default function AnalyticsHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenWrapped}
-            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#171717] bg-[#FDE047] px-4 py-2 text-xs font-extrabold text-[#171717] shadow-[0_3px_0_#171717] transition hover:-translate-y-0.5 hover:bg-[#FEF08A] cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-[#2563EB]" />
-            PlanIt Wrapped
-          </button>
-
           <div
             role="group"
             aria-label="Analytics date range"
