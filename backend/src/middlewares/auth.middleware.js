@@ -7,11 +7,7 @@ import { ApiError } from '../utils/ApiError.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { logger } from '../config/logger.js'
 
-/**
- * Authenticates Bearer JWT access tokens and verifies that the associated
- * RefreshSession remains active so logged-out or revoked sessions are
- * immediately denied.
- */
+
 export const requireAuth = asyncHandler(async (req, _res, next) => {
   const authHeader = req.headers.authorization || ''
   if (!authHeader.startsWith('Bearer ')) {

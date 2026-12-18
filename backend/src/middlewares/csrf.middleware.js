@@ -10,10 +10,7 @@ function getAllowedOrigins() {
   return origins
 }
 
-/**
- * Same-origin & custom-header CSRF defense for cookie-authenticated endpoints
- * (e.g., /api/auth/refresh and /api/auth/logout).
- */
+
 export function verifySameOriginCsrf(req, _res, next) {
   const allowedOrigins = getAllowedOrigins()
   const origin = req.headers.origin
@@ -34,7 +31,6 @@ export function verifySameOriginCsrf(req, _res, next) {
     }
   }
 
-  // Require explicit custom header for browser state-changing requests
   const requestedWith = req.headers['x-requested-with']
   if (origin && requestedWith !== 'PlanIt') {
     return next(new ApiError(403, 'Missing required CSRF verification header'))

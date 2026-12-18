@@ -17,7 +17,6 @@ const router = Router()
 
 router.use(requireAuth)
 
-// Static routes must precede dynamic :notificationId routes
 router.get('/stream', notificationController.streamNotifications)
 router.get('/unread-count', notificationController.unreadCount)
 router.patch('/read-all', notificationController.markAllRead)

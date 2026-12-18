@@ -9,7 +9,6 @@ export function errorMiddleware(err, req, res, _next) {
   let message = err.message || 'Internal server error'
   let errors = Array.isArray(err.errors) ? err.errors : []
 
-  // Malformed JSON body
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     statusCode = 400
     message = 'Malformed JSON request body'

@@ -2,8 +2,7 @@ import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
 import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
 
-// Note: In-memory store is used for single-instance deployment.
-// When scaling horizontally across multiple instances, configure a shared Redis store.
+
 function createLimiter({ windowMs, max, message, skipSuccessfulRequests = false }) {
   return rateLimit({
     windowMs,

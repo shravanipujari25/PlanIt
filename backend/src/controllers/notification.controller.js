@@ -15,7 +15,7 @@ export const streamNotifications = (req, res) => {
     try {
       res.write(': ping\n\n')
     } catch {
-      // Ignore closed stream
+      
     }
   }, 25000)
 

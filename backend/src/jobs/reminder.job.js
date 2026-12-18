@@ -11,10 +11,7 @@ const SCHEDULER_INTERVAL_MS = 60 * 1000
 let timerId = null
 let cycleInProgress = false
 
-/**
- * Runs one bounded, concurrency-safe reminder cycle.
- * Accepts an explicit `now` Date for deterministic automated testing.
- */
+
 export async function runReminderCycle(now = new Date()) {
   if (cycleInProgress) {
     return { skipped: true }
@@ -48,7 +45,6 @@ export async function runReminderCycle(now = new Date()) {
       const due = new Date(task.dueDate)
       let created = null
       if (due <= now) {
-        // Only send overdue alert (avoids spamming 24h + 1h + overdue after downtime)
         created = await notificationService.notifyOverdueTask({
           userId: task.userId,
           task,
@@ -69,7 +65,6 @@ export async function runReminderCycle(now = new Date()) {
       if (created) stats.notificationsCreated += 1
     }
 
-    // 2. Upcoming personal calendar events (~30m window)
     const events = await CalendarEvent.find({
       startTime: { $ne: null, $gte: now, $lte: in35m },
     })
@@ -86,7 +81,6 @@ export async function runReminderCycle(now = new Date()) {
       if (created) stats.notificationsCreated += 1
     }
 
-    // 3. Assigned team tasks entering 24h deadline window
     const teamTasks = await TeamTask.find({
       status: { $ne: 'completed' },
       assignedTo: { $ne: null },
@@ -132,7 +126,6 @@ export async function runReminderCycle(now = new Date()) {
 
 export function startReminderScheduler() {
   if (timerId) return
-  // Run startup reconciliation for reminders missed during downtime
   void runReminderCycle(new Date())
   timerId = setInterval(() => {
     void runReminderCycle(new Date())
