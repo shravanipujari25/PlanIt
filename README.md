@@ -59,8 +59,8 @@
 PlanIt runs on a **single HTTP server and single origin**:
 
 - **Development:** http://localhost:5173
-- **Production:** https://planit-c0yl.onrender.com- 
-- **Authentication Lifecycle**: Login issues a short-lived HS256 JWT access token (held in frontend memory only) and a rotating 7-day `HttpOnly; SameSite=Strict; path=/api/auth` refresh cookie stored as a SHA-256 hash in `RefreshSession`. Refresh rotation executes inside a MongoDB transaction.
+- **Production:** https://planit-c0yl.onrender.com
+- **Authentication Lifecycle:** Login issues a short-lived HS256 JWT access token (held in frontend memory only) and a rotating 7-day `HttpOnly; SameSite=Strict; path=/api/auth` refresh cookie. Its token is stored as a SHA-256 hash in `RefreshSession`. Refresh rotation executes inside a MongoDB transaction.
 
 ```mermaid
 flowchart LR
@@ -68,7 +68,8 @@ flowchart LR
   Express -->|"Auth, Validation, Rate Limit, Ownership"| Services["Modular MVC Services"]
   Services -->|"Mongoose ODM & Transactions"| Atlas["MongoDB Atlas"]
   Services -->|"SMTP TLS (Development)"| Mailer["Nodemailer"]
-  Services -->|"HTTPS REST API (Production)"| Brevo["Brevo Transactional Email"]  Services -->|"SSE /api/notifications/stream"| Browser
+  Services -->|"HTTPS REST API (Production)"| Brevo["Brevo Transactional Email"]
+  Services -->|"SSE /api/notifications/stream"| Browser
   Express -->|"Vite Middleware (Dev) / frontend/dist (Prod)"| Browser
 ```
 
